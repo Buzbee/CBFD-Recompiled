@@ -368,6 +368,15 @@ func = "func_15095760"
 before_vram = 0x15095878
 text = "{ extern void conker_bee_depth(uint8_t*, recomp_context*); conker_bee_depth(rdram, ctx); }"
 
+# Stereo: the pieces' rectangles carry no depth, so RT64 gives them HUD parallax instead of the
+# scene's (host/src/widescreen.cpp). The projection stored the view depth w at $sp + 0x38; ride
+# its reciprocal on the enable put in place of the pipe sync func_15095760 writes for each piece
+# ($v0, just after it).
+[[patches.hook]]
+func = "func_15095760"
+before_vram = 0x150957E8
+text = "{ extern void conker_piece_depth(uint8_t*, recomp_context*); conker_piece_depth(rdram, ctx); }"
+
 # The same for the pieces func_15095D34 draws (the tickly bees, speech bubbles; issue #101): func_15095B08
 # sets a piece's "on screen" flag only where its rectangle overlaps the camera's 4:3 bounds. At 0x15095C70
 # $f8 is the left bound, at 0x15095C84 $f10 the right one (host/src/widescreen.cpp).

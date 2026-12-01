@@ -303,6 +303,34 @@ extern "C" void conker_enable_extended_gbi(uint8_t* rdram, recomp_context* ctx) 
     put_command(rdram, dl, (rt64_hook_opcode << 24) | rt64_hook_magic, payload);
 }
 
+// func_15095760 at 0x150957E8: the game has just written a G_RDPPIPESYNC at $v0, the first
+// command of a screen-space piece (the particle path: honey droplets, Windy's smoke puffs and
+// tickly bees, speech bubble pieces; func_15095D34 draws them). The pieces carry no stereo
+// depth, so RT64 gives their rectangles HUD parallax instead of the scene's. Their projection
+// (func_1509563C) already worked out the view depth w, stored at 0x38($sp); put the enable of
+// RT64's extended GBI in the sync's place, riding its reciprocal as a half-float in the upper
+// half of the second word, and RT64 gives the piece's rectangle - the next one drawn, one per
+// piece - the same parallax as the 3D geometry. The enable is only written where the depth is
+// good: without it the rectangle stays at HUD depth, as before (the sprite path above always
+// writes its enable, since its extended rectangle needs the extended GBI on). A piece out of
+// depth range returns from func_1509563C with 0, and func_15095760 then returns before the
+// sync is written, so no stale depth rides a missing rectangle.
+extern "C" void conker_piece_depth(uint8_t* rdram, recomp_context* ctx) {
+    // TEMP-DEBUG: CONKER_NO_SPRITE_STEREO turns the per-sprite depth off, to compare.
+    static const bool piece_stereo = SDL_getenv("CONKER_NO_SPRITE_STEREO") == nullptr;
+    if (!piece_stereo) {
+        return;
+    }
+    const float w = stack_float(rdram, ctx->r29, 0x38);
+    if (!std::isfinite(w) || (w <= 0.0f)) {
+        return;
+    }
+    gpr dl = ctx->r2;
+    const uint32_t payload = (rt64_hook_op_enable << 28) | rt64_extended_opcode
+        | ((float_to_half_bits(1.0f / w) & 0xFFFF) << 8);
+    put_command(rdram, dl, (rt64_hook_opcode << 24) | rt64_hook_magic, payload);
+}
+
 // func_15130A9C at 0x15131168: $v0 is where the sprite's G_TEXRECT goes (three
 // commands: the rectangle and its two G_RDPHALF words). The game clamps its corners
 // to 0 and moves the texture start instead; emit the unclamped rectangle as an
