@@ -5684,10 +5684,10 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..d3cb855 100644
+index e842dcc..09a8bf6 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
-@@ -4,17 +4,63 @@
+@@ -4,17 +4,68 @@
  
  #include "rt64_projection_processor.h"
  
@@ -5707,6 +5707,11 @@ index e842dcc..d3cb855 100644
 +    // untagged perspective projections stay mono); frames with no tag at all fall back
 +    // to shifting every perspective projection, as the port did before the tagging.
 +    constexpr uint32_t conkerStereoWorldMatrixId = 0x434B0001; // "CK" + version 1
++    // The backdrop (sky and distant scenery): drawn as cells close to the camera, but meant to
++    // be at infinity. It gets the separation shear only, not the eye offset that puts the
++    // convergence plane on the screen, so it sits behind the screen at the far field's
++    // disparity instead of in front of it.
++    constexpr uint32_t conkerStereoSkyMatrixId = 0x434B0002;
 +
      inline void adjustProjectionMatrix(interop::float4x4 &matrix, const float aspectRatioScale) {
          matrix[0][0] *= aspectRatioScale;
@@ -5752,7 +5757,7 @@ index e842dcc..d3cb855 100644
      // ProjectionProcessor
  
      ProjectionProcessor::ProjectionProcessor() { }
-@@ -41,16 +87,73 @@ namespace RT64 {
+@@ -41,16 +92,73 @@ namespace RT64 {
              drawData.prevViewProjTransforms = drawData.viewProjTransforms;
          }
  
@@ -5829,7 +5834,7 @@ index e842dcc..d3cb855 100644
          for (size_t i = 0; i < scene.projections.size(); i++) {
              const GameIndices::Projection &sceneProj = scene.projections[i];
              Workload &workload = p.workloadQueue->workloads[sceneProj.workloadIndex];
-@@ -83,6 +186,9 @@ namespace RT64 {
+@@ -83,6 +191,9 @@ namespace RT64 {
              const uint32_t curProjGroupIndex = workload.drawData.viewProjTransformGroups[proj.transformsIndex];
              const TransformGroup &curProjGroup = workload.drawData.transformGroups[curProjGroupIndex];
              bool adjustAspectRatio = (curProjGroup.aspectMode == G_EX_ASPECT_ADJUST);
@@ -5839,7 +5844,7 @@ index e842dcc..d3cb855 100644
              if (curProjGroup.aspectMode == G_EX_ASPECT_AUTO) {
                  FixedRect intersectionRect = proj.scissorRect;
                  if (proj.usesViewport()) {
-@@ -92,13 +198,43 @@ namespace RT64 {
+@@ -92,13 +203,43 @@ namespace RT64 {
                  }
  
                  if (!intersectionRect.isEmpty()) {
@@ -5884,7 +5889,7 @@ index e842dcc..d3cb855 100644
              interop::float4x4 &viewMatrix = drawData.modViewTransforms[proj.transformsIndex];
              interop::float4x4 &projMatrix = drawData.modProjTransforms[proj.transformsIndex];
              interop::float4x4 &viewProjMatrix = drawData.modViewProjTransforms[proj.transformsIndex];
-@@ -112,17 +248,63 @@ namespace RT64 {
+@@ -112,17 +253,64 @@ namespace RT64 {
                  projMatrix = workload.debuggerCamera.projMatrix;
              }
  
@@ -5926,7 +5931,8 @@ index e842dcc..d3cb855 100644
 +
 +            // Conker: a camera cut shows the new shot on every in-between frame, not a blend
 +            // of the two shots' cameras.
-+            const bool cameraCut = p.stereoCameraCut && (curProjGroup.matrixId == conkerStereoWorldMatrixId);
++            const bool conkerSkyProjection = (curProjGroup.matrixId == conkerStereoSkyMatrixId);
++            const bool cameraCut = p.stereoCameraCut && ((curProjGroup.matrixId == conkerStereoWorldMatrixId) || conkerSkyProjection);
 +            if ((prevProjMatrix != nullptr) && (prevViewMatrix != nullptr) && (rigidBody != nullptr) && !cameraCut) {
                  const interop::float4x4 curViewTransform = viewMatrix;
                  const interop::float4x4 curProjTransform = projMatrix;
@@ -5953,7 +5959,7 @@ index e842dcc..d3cb855 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +322,134 @@ namespace RT64 {
+@@ -140,10 +328,134 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
@@ -5976,8 +5982,8 @@ index e842dcc..d3cb855 100644
 +            // projections only those get the shift; frames without a tag (for example
 +            // before the host hook runs) fall back to every perspective projection.
 +            const bool stereoProjection = p.stereoEnabled && (proj.type == Projection::Type::Perspective) &&
-+                ((curProjGroup.matrixId == conkerStereoWorldMatrixId) || !frameHasStereoWorldProjection);
-+            if (stereoProjection) {
++                ((curProjGroup.matrixId == conkerStereoWorldMatrixId) || conkerSkyProjection || !frameHasStereoWorldProjection);
++            if (stereoProjection && !conkerSkyProjection) {
 +                // The z row of the world camera's projection, for auto-convergence's
 +                // depth inversion (it is the same for both eyes; the shear and the eye
 +                // offset below leave it untouched), plus its viewport z mapping.
@@ -6030,7 +6036,7 @@ index e842dcc..d3cb855 100644
 +                // 1/tan(half horizontal FoV), after RT64's widescreen aspect adjustment;
 +                // the shear above leaves it untouched.
 +                const float tanHalfH = (std::abs(projMatrix[0][0]) > 1e-8f) ? (1.0f / projMatrix[0][0]) : 0.0f;
-+                if ((tanHalfH != 0.0f) && (p.stereoConvergence > 0.0f)) {
++                if ((tanHalfH != 0.0f) && (p.stereoConvergence > 0.0f) && !conkerSkyProjection) {
 +                    const float eyeBaseline = p.stereoSeparation * tanHalfH * p.stereoConvergence;
 +                    interop::float4x4 viewTranslation = interop::float4x4::identity();
 +                    // hlslpp follows HLSL's row-vector convention (clip = pos * view * proj),
