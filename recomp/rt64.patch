@@ -3058,7 +3058,7 @@ index 778e08b..f53d597 100644
          void updatePerspective(const hlslpp::float4x4 &prevTransform, const hlslpp::float4x4 &curTransform, uint8_t perspInterpolation);
  
 diff --git a/src/hle/rt64_rsp.cpp b/src/hle/rt64_rsp.cpp
-index 1da2550..19b2276 100644
+index 1da2550..b010cef 100644
 --- a/src/hle/rt64_rsp.cpp
 +++ b/src/hle/rt64_rsp.cpp
 @@ -4,7 +4,13 @@
@@ -3386,7 +3386,41 @@ index 1da2550..19b2276 100644
          if (modelViewProjChanged) {
              computeModelViewProj();
              curTransformIndex = static_cast<uint16_t>(worldTransforms.size());
-@@ -731,6 +970,22 @@ namespace RT64 {
+@@ -550,6 +789,33 @@ namespace RT64 {
+             worldTransformVertexIndices.emplace_back(workload.drawData.vertexCount());
+         }
+ 
++        // Conker: the backdrop's translucent cloud draws go in a projection group of their own, so
++        // stereo can give them another depth than the rest of it (CONKER_SKY_SPLIT=1). They are told
++        // apart by the blend mode set when their vertices are loaded: the top half of the other mode's
++        // low word is the blender (CONKER_SKY_CLOUD_BLEND, in hex, 04D1 by default).
++        {
++            static const bool skySplit = (std::getenv("CONKER_SKY_SPLIT") != nullptr);
++            if (skySplit) {
++                constexpr uint32_t skyId = 0x434B0002;
++                constexpr uint32_t skyCloudId = 0x434B0003;
++                static const uint32_t cloudBlend = []() {
++                    const char *env = std::getenv("CONKER_SKY_CLOUD_BLEND");
++                    return (env != nullptr) ? uint32_t(std::strtoul(env, nullptr, 16)) : 0x04D1U;
++                }();
++
++                TransformGroup &topGroup = extended.projectionGroupStack[projectionMatrixStackSize - 1];
++                if ((topGroup.matrixId == skyId) || (topGroup.matrixId == skyCloudId)) {
++                    const uint32_t blender = (otherModeStack[otherModeStackSize - 1].L >> 16) & 0xFFFFU;
++                    const uint32_t wantedId = (blender == cloudBlend) ? skyCloudId : skyId;
++                    if (topGroup.matrixId != wantedId) {
++                        topGroup.matrixId = wantedId;
++                        extended.projectionGroupChanged = true;
++                        projectionMatrixChanged = true;
++                    }
++                }
++            }
++        }
++
+         // Push a new projection if it's changed.
+         if ((projectionIndex < 0) || projectionMatrixChanged || viewportChanged) {
+             state->flush();
+@@ -731,6 +997,22 @@ namespace RT64 {
                  tcFloats.emplace_back((float)((double)((vertices[i].s) * TextureSc) / Divisor));
                  tcFloats.emplace_back((float)((double)((vertices[i].t) * TextureTc) / Divisor));
              }
@@ -3409,7 +3443,7 @@ index 1da2550..19b2276 100644
          }
      }
  
-@@ -841,7 +1096,12 @@ namespace RT64 {
+@@ -841,7 +1123,12 @@ namespace RT64 {
          const uint32_t globalIndex = indices[vtxIndex];
          const float screenZ = workload.drawData.posScreen[globalIndex][2] * DepthRange;
          const float zValueFloat = zValue / 65536.0f;
@@ -3423,7 +3457,7 @@ index 1da2550..19b2276 100644
              const uint32_t rdramAddress = fromSegmentedMasked(branchDl);
              *dl = reinterpret_cast<DisplayList *>(state->fromRDRAM(rdramAddress)) - 1;
          }
-@@ -910,6 +1170,36 @@ namespace RT64 {
+@@ -910,6 +1197,36 @@ namespace RT64 {
          viewport.translate.y = float(vp->vtrans[0] + offy) / 4.0f;
          viewport.translate.z = float(vp->vtrans[3]) / DepthRange;
          extended.viewportOriginStack[viewportStackSize - 1] = ori;
@@ -3460,7 +3494,7 @@ index 1da2550..19b2276 100644
          viewportChanged = true;
      }
  
-@@ -917,6 +1207,8 @@ namespace RT64 {
+@@ -917,6 +1234,8 @@ namespace RT64 {
          if (viewportStackSize < RSP_EXTENDED_STACK_SIZE) {
              viewportStack[viewportStackSize] = viewportStack[viewportStackSize - 1];
              extended.viewportOriginStack[viewportStackSize] = extended.viewportOriginStack[viewportStackSize - 1];
@@ -3469,7 +3503,7 @@ index 1da2550..19b2276 100644
              viewportStackSize++;
          }
      }
-@@ -1152,6 +1444,16 @@ namespace RT64 {
+@@ -1152,6 +1471,16 @@ namespace RT64 {
  
              const interop::RSPViewport &viewport = viewportStack[viewportStackSize - 1];
              const FixedRect viewportClipRect = viewport.rect(clipRatios.data());
@@ -3486,7 +3520,7 @@ index 1da2550..19b2276 100644
              drawRect = viewportClipRect.intersection(scissorRect.intersection(drawRect));
              if (!drawRect.isNull()) {
                  fbPair.drawColorRect.merge(drawRect);
-@@ -1282,6 +1584,8 @@ namespace RT64 {
+@@ -1282,6 +1611,8 @@ namespace RT64 {
          extended.viewProjMatrixIdStackSize = 1;
          extended.viewProjMatrixIdStackChanged = false;
          extended.curViewProjMatrixIdGroupIndex = 0;
@@ -5689,10 +5723,10 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..2960fc4 100644
+index e842dcc..908ff9e 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
-@@ -4,17 +4,125 @@
+@@ -4,17 +4,127 @@
  
  #include "rt64_projection_processor.h"
  
@@ -5722,6 +5756,8 @@ index e842dcc..2960fc4 100644
 +    // on one plane, which reads as a flat card; 1 is the world's, in front), so the sky's own
 +    // depth survives. CONKER_SKY_EYE_OFFSET overrides the default.
 +    constexpr uint32_t conkerStereoSkyMatrixId = 0x434B0002;
++    // The backdrop's translucent cloud draws, when CONKER_SKY_SPLIT puts them in a group of their own.
++    constexpr uint32_t conkerStereoSkyCloudMatrixId = 0x434B0003;
 +    constexpr float conkerSkyEyeOffsetDefault = 0.0f;
 +    // How much of the separation shear the sky gets (1 is the far field's disparity, behind the
 +    // screen; 0 is on the screen plane). CONKER_SKY_SHEAR overrides the default.
@@ -5819,7 +5855,7 @@ index e842dcc..2960fc4 100644
      // ProjectionProcessor
  
      ProjectionProcessor::ProjectionProcessor() { }
-@@ -41,16 +149,75 @@ namespace RT64 {
+@@ -41,16 +151,73 @@ namespace RT64 {
              drawData.prevViewProjTransforms = drawData.viewProjTransforms;
          }
  
@@ -5893,8 +5929,6 @@ index e842dcc..2960fc4 100644
  
 -    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
 +    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex, bool frameHasStereoWorldProjection) {
-+        // Which of the scene's backdrop projections this is (the layers are drawn in order).
-+        int conkerSkyOrdinal = 0;
          for (size_t i = 0; i < scene.projections.size(); i++) {
              const GameIndices::Projection &sceneProj = scene.projections[i];
              Workload &workload = p.workloadQueue->workloads[sceneProj.workloadIndex];
@@ -5953,7 +5987,7 @@ index e842dcc..2960fc4 100644
              interop::float4x4 &viewMatrix = drawData.modViewTransforms[proj.transformsIndex];
              interop::float4x4 &projMatrix = drawData.modProjTransforms[proj.transformsIndex];
              interop::float4x4 &viewProjMatrix = drawData.modViewProjTransforms[proj.transformsIndex];
-@@ -112,17 +312,97 @@ namespace RT64 {
+@@ -112,17 +312,98 @@ namespace RT64 {
                  projMatrix = workload.debuggerCamera.projMatrix;
              }
  
@@ -5995,8 +6029,9 @@ index e842dcc..2960fc4 100644
 +
 +            // Conker: a camera cut shows the new shot on every in-between frame, not a blend
 +            // of the two shots' cameras.
-+            const bool conkerSkyProjection = (curProjGroup.matrixId == conkerStereoSkyMatrixId);
-+            const int conkerSkyLayer = conkerSkyProjection ? conkerSkyOrdinal++ : 0;
++            const bool conkerSkyProjection = (curProjGroup.matrixId == conkerStereoSkyMatrixId) || (curProjGroup.matrixId == conkerStereoSkyCloudMatrixId);
++            // The backdrop's layers: 0 is all of it but the clouds, 1 is the clouds (when split).
++            const int conkerSkyLayer = (curProjGroup.matrixId == conkerStereoSkyCloudMatrixId) ? 1 : 0;
 +            // CONKER_SKY_LOG: the backdrop's projections as the renderer sees them (the first few
 +            // of them), and a sample of the other projections' ids and types.
 +            {
@@ -6056,7 +6091,7 @@ index e842dcc..2960fc4 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +420,162 @@ namespace RT64 {
+@@ -140,10 +421,162 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
