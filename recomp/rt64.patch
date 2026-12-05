@@ -5689,7 +5689,7 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..a64b012 100644
+index e842dcc..2960fc4 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
 @@ -4,17 +4,125 @@
@@ -5842,7 +5842,7 @@ index e842dcc..a64b012 100644
 +    bool ProjectionProcessor::frameHasStereoWorldProjection(const ProcessParams &p) {
 +        if (!p.stereoEnabled) {
 +            return false;
-         }
++        }
 +
 +        for (const GameScene &scene : p.curFrame->perspectiveScenes) {
 +            for (const GameIndices::Projection &sceneProj : scene.projections) {
@@ -5886,7 +5886,7 @@ index e842dcc..a64b012 100644
 +                    proj = drawData.projTransforms[proj_.transformsIndex];
 +                }
 +            }
-+        }
+         }
 +
 +        return (bestArea >= 0.0f);
      }
@@ -5953,7 +5953,7 @@ index e842dcc..a64b012 100644
              interop::float4x4 &viewMatrix = drawData.modViewTransforms[proj.transformsIndex];
              interop::float4x4 &projMatrix = drawData.modProjTransforms[proj.transformsIndex];
              interop::float4x4 &viewProjMatrix = drawData.modViewProjTransforms[proj.transformsIndex];
-@@ -112,17 +312,83 @@ namespace RT64 {
+@@ -112,17 +312,97 @@ namespace RT64 {
                  projMatrix = workload.debuggerCamera.projMatrix;
              }
  
@@ -6003,6 +6003,20 @@ index e842dcc..a64b012 100644
 +                static const bool skyLog = std::getenv("CONKER_SKY_LOG") != nullptr;
 +                static int skyLogCount = 0;
 +                static int otherLogCount = 0;
++                // The backdrop's draws in the order they are made (the first few frames, left eye): to see
++                // where one layer ends and the next begins.
++                static int skyCallLogFrames = 0;
++                if (skyLog && p.stereoEnabled && conkerSkyProjection && (p.stereoEye == 0) && (skyCallLogFrames < 3)) {
++                    skyCallLogFrames++;
++                    std::fprintf(stderr, "[RT64] sky calls: %zu draws\n", proj.gameCalls.size());
++                    for (size_t c = 0; c < proj.gameCalls.size(); c++) {
++                        const DrawCall &d = proj.gameCalls[c].callDesc;
++                        std::fprintf(stderr, "[RT64] sky call %zu: tris %u cc %08X/%08X om %08X/%08X geo %08X tile %u tex %d\n",
++                            c, d.triangleCount, unsigned(d.colorCombiner.L), unsigned(d.colorCombiner.H),
++                            unsigned(d.otherMode.L), unsigned(d.otherMode.H), d.geometryMode, d.tileIndex, int(d.textureOn));
++                    }
++                }
++
 +                if (skyLog && p.stereoEnabled && conkerSkyProjection && (skyLogCount < 80)) {
 +                    std::fprintf(stderr, "[RT64] sky log: SKY scene %zu layer %d type %d eye %d offset %.2f shear %.2f m00 %.3f m11 %.3f m22 %.3f m32 %.3f m23 %.3f m33 %.3f scissor %.0f\n",
 +                        sceneIndex, conkerSkyLayer, int(proj.type), p.stereoEye, double(conkerSkyEyeOffset()), double(conkerSkyShearFor(conkerSkyLayer)),
@@ -6042,7 +6056,7 @@ index e842dcc..a64b012 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +406,162 @@ namespace RT64 {
+@@ -140,10 +420,162 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
