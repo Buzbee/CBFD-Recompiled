@@ -5689,7 +5689,7 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..f3e315d 100644
+index e842dcc..74d4e76 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
 @@ -4,17 +4,88 @@
@@ -5726,7 +5726,7 @@ index e842dcc..f3e315d 100644
 +    static float conkerSkyShear() {
 +        static const float value = []() {
 +            const char *env = std::getenv("CONKER_SKY_SHEAR");
-+            return (env != nullptr) ? std::clamp(float(std::atof(env)), 0.0f, 2.0f) : 1.0f;
++            return (env != nullptr) ? std::clamp(float(std::atof(env)), -50.0f, 50.0f) : 1.0f;
 +        }();
 +        return value;
 +    }
