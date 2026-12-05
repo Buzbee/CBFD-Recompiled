@@ -5689,10 +5689,10 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..f4dd6ce 100644
+index e842dcc..f3e315d 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
-@@ -4,17 +4,79 @@
+@@ -4,17 +4,88 @@
  
  #include "rt64_projection_processor.h"
  
@@ -5721,6 +5721,15 @@ index e842dcc..f4dd6ce 100644
 +    // depth survives. CONKER_SKY_EYE_OFFSET overrides the default.
 +    constexpr uint32_t conkerStereoSkyMatrixId = 0x434B0002;
 +    constexpr float conkerSkyEyeOffsetDefault = 0.25f;
++    // How much of the separation shear the sky gets (1 is the far field's disparity, behind the
++    // screen; 0 is on the screen plane). CONKER_SKY_SHEAR overrides the default.
++    static float conkerSkyShear() {
++        static const float value = []() {
++            const char *env = std::getenv("CONKER_SKY_SHEAR");
++            return (env != nullptr) ? std::clamp(float(std::atof(env)), 0.0f, 2.0f) : 1.0f;
++        }();
++        return value;
++    }
 +    static float conkerSkyEyeOffset() {
 +        static const float value = []() {
 +            const char *env = std::getenv("CONKER_SKY_EYE_OFFSET");
@@ -5773,7 +5782,7 @@ index e842dcc..f4dd6ce 100644
      // ProjectionProcessor
  
      ProjectionProcessor::ProjectionProcessor() { }
-@@ -41,16 +103,73 @@ namespace RT64 {
+@@ -41,16 +112,73 @@ namespace RT64 {
              drawData.prevViewProjTransforms = drawData.viewProjTransforms;
          }
  
@@ -5790,13 +5799,14 @@ index e842dcc..f4dd6ce 100644
          for (size_t s = 0; s < p.curFrame->orthographicScenes.size(); s++) {
 -            processScene(p, p.curFrame->orthographicScenes[s], s);
 +            processScene(p, p.curFrame->orthographicScenes[s], s, frameTagged);
-+        }
-+    }
-+
+         }
+     }
+ 
+-    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
 +    bool ProjectionProcessor::frameHasStereoWorldProjection(const ProcessParams &p) {
 +        if (!p.stereoEnabled) {
 +            return false;
-         }
++        }
 +
 +        for (const GameScene &scene : p.curFrame->perspectiveScenes) {
 +            for (const GameIndices::Projection &sceneProj : scene.projections) {
@@ -5843,14 +5853,13 @@ index e842dcc..f4dd6ce 100644
 +        }
 +
 +        return (bestArea >= 0.0f);
-     }
- 
--    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
++    }
++
 +    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex, bool frameHasStereoWorldProjection) {
          for (size_t i = 0; i < scene.projections.size(); i++) {
              const GameIndices::Projection &sceneProj = scene.projections[i];
              Workload &workload = p.workloadQueue->workloads[sceneProj.workloadIndex];
-@@ -83,6 +202,9 @@ namespace RT64 {
+@@ -83,6 +211,9 @@ namespace RT64 {
              const uint32_t curProjGroupIndex = workload.drawData.viewProjTransformGroups[proj.transformsIndex];
              const TransformGroup &curProjGroup = workload.drawData.transformGroups[curProjGroupIndex];
              bool adjustAspectRatio = (curProjGroup.aspectMode == G_EX_ASPECT_ADJUST);
@@ -5860,7 +5869,7 @@ index e842dcc..f4dd6ce 100644
              if (curProjGroup.aspectMode == G_EX_ASPECT_AUTO) {
                  FixedRect intersectionRect = proj.scissorRect;
                  if (proj.usesViewport()) {
-@@ -92,13 +214,43 @@ namespace RT64 {
+@@ -92,13 +223,43 @@ namespace RT64 {
                  }
  
                  if (!intersectionRect.isEmpty()) {
@@ -5905,7 +5914,7 @@ index e842dcc..f4dd6ce 100644
              interop::float4x4 &viewMatrix = drawData.modViewTransforms[proj.transformsIndex];
              interop::float4x4 &projMatrix = drawData.modProjTransforms[proj.transformsIndex];
              interop::float4x4 &viewProjMatrix = drawData.modViewProjTransforms[proj.transformsIndex];
-@@ -112,17 +264,80 @@ namespace RT64 {
+@@ -112,17 +273,80 @@ namespace RT64 {
                  projMatrix = workload.debuggerCamera.projMatrix;
              }
  
@@ -5955,8 +5964,8 @@ index e842dcc..f4dd6ce 100644
 +                static int skyLogCount = 0;
 +                static int otherLogCount = 0;
 +                if (skyLog && p.stereoEnabled && conkerSkyProjection && (skyLogCount < 40)) {
-+                    std::fprintf(stderr, "[RT64] sky log: SKY proj type %d eye %d offset %.2f\n",
-+                        int(proj.type), p.stereoEye, double(conkerSkyEyeOffset()));
++                    std::fprintf(stderr, "[RT64] sky log: SKY proj type %d eye %d offset %.2f shear %.2f\n",
++                        int(proj.type), p.stereoEye, double(conkerSkyEyeOffset()), double(conkerSkyShear()));
 +                    skyLogCount++;
 +                }
 +                else if (skyLog && p.stereoEnabled && !conkerSkyProjection && ((otherLogCount++ % 300) == 0) && (otherLogCount < 6000)) {
@@ -5991,7 +6000,7 @@ index e842dcc..f4dd6ce 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +355,144 @@ namespace RT64 {
+@@ -140,10 +364,145 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
@@ -6060,8 +6069,9 @@ index e842dcc..f4dd6ce 100644
 +                // the convergence distance, and what remains farther out is uncrossed
 +                // (the opposite sign left the whole world pushed forward, whatever the
 +                // convergence, because the constant never cancels).
-+                projMatrix[2][0] -= eyeSign * p.stereoSeparation;
-+                prevProjTransform[2][0] -= eyeSign * p.stereoSeparation;
++                const float shearScale = conkerSkyProjection ? conkerSkyShear() : 1.0f;
++                projMatrix[2][0] -= eyeSign * p.stereoSeparation * shearScale;
++                prevProjTransform[2][0] -= eyeSign * p.stereoSeparation * shearScale;
 +
 +                // The eye offset that puts the convergence plane on the screen is derived
 +                // from the live horizontal half-FoV: the projection's x scale is P00 =
