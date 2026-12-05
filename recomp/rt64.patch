@@ -5689,7 +5689,7 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..c27e17d 100644
+index e842dcc..f4dd6ce 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
 @@ -4,17 +4,79 @@
@@ -5905,7 +5905,7 @@ index e842dcc..c27e17d 100644
              interop::float4x4 &viewMatrix = drawData.modViewTransforms[proj.transformsIndex];
              interop::float4x4 &projMatrix = drawData.modProjTransforms[proj.transformsIndex];
              interop::float4x4 &viewProjMatrix = drawData.modViewProjTransforms[proj.transformsIndex];
-@@ -112,17 +264,74 @@ namespace RT64 {
+@@ -112,17 +264,80 @@ namespace RT64 {
                  projMatrix = workload.debuggerCamera.projMatrix;
              }
  
@@ -5948,14 +5948,20 @@ index e842dcc..c27e17d 100644
 +            // Conker: a camera cut shows the new shot on every in-between frame, not a blend
 +            // of the two shots' cameras.
 +            const bool conkerSkyProjection = (curProjGroup.matrixId == conkerStereoSkyMatrixId);
-+            // CONKER_SKY_LOG: the backdrop's projections as the renderer sees them (the first few).
++            // CONKER_SKY_LOG: the backdrop's projections as the renderer sees them (the first few
++            // of them), and a sample of the other projections' ids and types.
 +            {
 +                static const bool skyLog = std::getenv("CONKER_SKY_LOG") != nullptr;
 +                static int skyLogCount = 0;
-+                if (skyLog && p.stereoEnabled && (conkerSkyProjection || (proj.type == Projection::Type::Perspective)) && (skyLogCount < 40)) {
-+                    std::fprintf(stderr, "[RT64] sky log: proj id %08X type %d eye %d sky %d offset %.2f\n",
-+                        curProjGroup.matrixId, int(proj.type), p.stereoEye, conkerSkyProjection ? 1 : 0, double(conkerSkyEyeOffset()));
++                static int otherLogCount = 0;
++                if (skyLog && p.stereoEnabled && conkerSkyProjection && (skyLogCount < 40)) {
++                    std::fprintf(stderr, "[RT64] sky log: SKY proj type %d eye %d offset %.2f\n",
++                        int(proj.type), p.stereoEye, double(conkerSkyEyeOffset()));
 +                    skyLogCount++;
++                }
++                else if (skyLog && p.stereoEnabled && !conkerSkyProjection && ((otherLogCount++ % 300) == 0) && (otherLogCount < 6000)) {
++                    std::fprintf(stderr, "[RT64] sky log: other proj id %08X type %d eye %d\n",
++                        curProjGroup.matrixId, int(proj.type), p.stereoEye);
 +                }
 +            }
 +            const bool cameraCut = p.stereoCameraCut && ((curProjGroup.matrixId == conkerStereoWorldMatrixId) || conkerSkyProjection);
@@ -5985,7 +5991,7 @@ index e842dcc..c27e17d 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +349,144 @@ namespace RT64 {
+@@ -140,10 +355,144 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
