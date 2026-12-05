@@ -3058,7 +3058,7 @@ index 778e08b..f53d597 100644
          void updatePerspective(const hlslpp::float4x4 &prevTransform, const hlslpp::float4x4 &curTransform, uint8_t perspInterpolation);
  
 diff --git a/src/hle/rt64_rsp.cpp b/src/hle/rt64_rsp.cpp
-index 1da2550..d629064 100644
+index 1da2550..f889b76 100644
 --- a/src/hle/rt64_rsp.cpp
 +++ b/src/hle/rt64_rsp.cpp
 @@ -4,7 +4,13 @@
@@ -3478,7 +3478,7 @@ index 1da2550..d629064 100644
              viewportStackSize++;
          }
      }
-@@ -1067,9 +1362,67 @@ namespace RT64 {
+@@ -1067,9 +1362,97 @@ namespace RT64 {
          Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
          FramebufferPair &fbPair = workload.fbPairs[workload.currentFramebufferPairIndex()];
          const Projection::Type projType = getCurrentProjectionType();
@@ -3503,6 +3503,32 @@ index 1da2550..d629064 100644
 +
 +                DrawData &drawData = workload.drawData;
 +                const TransformGroup baseGroup = drawData.transformGroups[drawData.viewProjTransformGroups[curViewProjIndex]];
++                // CONKER_SKY_LOG: what the split sees (the first few distinct blenders, and the groups of other draws).
++                static const bool splitLog = (std::getenv("CONKER_SKY_LOG") != nullptr);
++                if (splitLog) {
++                    static int groupsLogged = 0;
++                    static uint32_t blendersLogged[16];
++                    static int blenderCount = 0;
++                    const bool inSky = (baseGroup.matrixId == skyId) || (baseGroup.matrixId == skyCloudId);
++                    const uint32_t seenBlender = (state->rdp->otherMode.L >> 16) & 0xFFFFU;
++                    if (!inSky && (groupsLogged < 6) && ((baseGroup.matrixId & 0xFFFF0000U) == 0x434B0000U)) {
++                        groupsLogged++;
++                        std::fprintf(stderr, "[RT64] sky split: tri in group %08X (index %u)\n", baseGroup.matrixId, uint32_t(curViewProjIndex));
++                    }
++                    if (inSky) {
++                        bool known = false;
++                        for (int k = 0; k < blenderCount; k++) {
++                            known = known || (blendersLogged[k] == seenBlender);
++                        }
++
++                        if (!known && (blenderCount < 16)) {
++                            blendersLogged[blenderCount++] = seenBlender;
++                            std::fprintf(stderr, "[RT64] sky split: backdrop tri with blender %04X (clouds are %04X) other mode L %08X\n",
++                                seenBlender, cloudBlend, uint32_t(state->rdp->otherMode.L));
++                        }
++                    }
++                }
++
 +                if ((baseGroup.matrixId == skyId) || (baseGroup.matrixId == skyCloudId)) {
 +                    skyFamily = true;
 +                    const uint32_t blender = (state->rdp->otherMode.L >> 16) & 0xFFFFU;
@@ -3511,6 +3537,10 @@ index 1da2550..d629064 100644
 +                            (skyCloudIndex < drawData.viewTransforms.size());
 +                        if (!cached) {
 +                            const uint32_t base = curViewProjIndex;
++                            if (splitLog) {
++                                std::fprintf(stderr, "[RT64] sky split: cloud transform made from index %u\n", base);
++                            }
++
 +                            skyCloudIndex = uint32_t(drawData.viewTransforms.size());
 +                            skyCloudBaseIndex = base;
 +                            skyCloudWorkload = workloadCursor;
@@ -3548,7 +3578,7 @@ index 1da2550..d629064 100644
          }
  
          // Check if the texture needs to be updated.
-@@ -1117,6 +1470,12 @@ namespace RT64 {
+@@ -1117,6 +1500,12 @@ namespace RT64 {
              used[a] = used[b] = used[c] = true;
          }
  
@@ -3561,7 +3591,7 @@ index 1da2550..d629064 100644
          // Indicates the vertex has been used in a tri. Whatever routines modify the vertex afterwards must use a new index instead.
  
          for (int i = 0; i < 3; i++) {
-@@ -1152,6 +1511,16 @@ namespace RT64 {
+@@ -1152,6 +1541,16 @@ namespace RT64 {
  
              const interop::RSPViewport &viewport = viewportStack[viewportStackSize - 1];
              const FixedRect viewportClipRect = viewport.rect(clipRatios.data());
@@ -3578,7 +3608,7 @@ index 1da2550..d629064 100644
              drawRect = viewportClipRect.intersection(scissorRect.intersection(drawRect));
              if (!drawRect.isNull()) {
                  fbPair.drawColorRect.merge(drawRect);
-@@ -1282,6 +1651,8 @@ namespace RT64 {
+@@ -1282,6 +1681,8 @@ namespace RT64 {
          extended.viewProjMatrixIdStackSize = 1;
          extended.viewProjMatrixIdStackChanged = false;
          extended.curViewProjMatrixIdGroupIndex = 0;
