@@ -23,6 +23,11 @@ on:
   push:
     tags: ['v*', 'V*']
   workflow_dispatch:
+    inputs:
+      windows_only:
+        description: 'Build only the Windows package (a quicker test build)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -121,6 +126,7 @@ jobs:
 
   linux:
     needs: prepare
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.windows_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
@@ -173,6 +179,7 @@ jobs:
 
   macos:
     needs: prepare
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.windows_only }}
     # Apple Silicon. macOS 15 rather than the newest, as the app (and the Homebrew
     # libraries bundled in it) can't run on a macOS older than the one it's built on.
     runs-on: macos-15
