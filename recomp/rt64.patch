@@ -5334,7 +5334,7 @@ index 9fae0d4..9c471a3 100644
                              triangles.screenScale = { viewportRect.width / framebuffer.viewport.width, viewportRect.height / framebuffer.viewport.height };
                              triangles.screenOffset.x = halfPixelOffset.x + ((viewportRect.x + viewportRect.width / 2.0f) - halfViewportSize.x) / halfViewportSize.x;
                              triangles.screenOffset.y = halfPixelOffset.y + (halfViewportSize.y - (viewportRect.y + viewportRect.height / 2.0f)) / halfViewportSize.y;
-@@ -1676,7 +1938,47 @@ namespace RT64 {
+@@ -1676,7 +1938,52 @@ namespace RT64 {
                              break;
                          }
  
@@ -5346,7 +5346,12 @@ index 9fae0d4..9c471a3 100644
 +                            int32_t hudLeft = 0, hudRight = 0;
 +                            if (proj.type == Projection::Type::Rectangle) {
 +                                // A rect with a sprite depth already has the scene's parallax.
-+                                hudCall = (call.callDesc.rectStereoInvDepth <= 0.0f);
++                                // A rect stretched or zoomed across the window is a copy of the whole frame (the
++                                // pause menu's background, drawn as tiles): it stays at the screen's depth, the
++                                // tiles that don't touch the frame's sides having been shifted off the ones that do,
++                                // leaving seams that showed the frame behind.
++                                const bool frameCopy = (call.callDesc.rectAspect == G_EX_ASPECT_STRETCH) || (call.callDesc.rectAspect == G_EX_ASPECT_ZOOM);
++                                hudCall = (call.callDesc.rectStereoInvDepth <= 0.0f) && !frameCopy;
 +                                hudLeft = call.callDesc.rect.ulx;
 +                                hudRight = call.callDesc.rect.lrx;
 +                            }
