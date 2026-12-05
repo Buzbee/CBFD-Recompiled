@@ -241,7 +241,9 @@ extern "C" void conker_shadow_image_end(uint8_t* rdram, recomp_context* ctx) {
 // camera, with projection matrices of its own. Left tagged as the world's, the eye offset
 // that puts the convergence plane on the screen pushed it in front of the world. Run it
 // under a group of its own so RT64 leaves it at infinity. CONKER_SKY_INFINITY=off turns
-// this off (the backdrop is then shifted as before).
+// this off (the backdrop is then shifted as before). CONKER_SKY_EYE_OFFSET (0 to 1,
+// default 0.25) is how much of the eye offset it keeps: 0 is one flat plane at infinity,
+// 1 the world's (in front).
 static bool sky_at_infinity() {
     static const bool enabled = []() {
         const char* value = SDL_getenv("CONKER_SKY_INFINITY");

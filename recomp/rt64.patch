@@ -4969,7 +4969,7 @@ index 69a82ac..31f6122 100644
              builder.end();
  
 diff --git a/src/render/rt64_framebuffer_renderer.cpp b/src/render/rt64_framebuffer_renderer.cpp
-index 9fae0d4..9c471a3 100644
+index 9fae0d4..2a5bc98 100644
 --- a/src/render/rt64_framebuffer_renderer.cpp
 +++ b/src/render/rt64_framebuffer_renderer.cpp
 @@ -4,9 +4,16 @@
@@ -5689,13 +5689,14 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..09a8bf6 100644
+index e842dcc..4fa8de6 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
-@@ -4,17 +4,68 @@
+@@ -4,17 +4,79 @@
  
  #include "rt64_projection_processor.h"
  
++#include <algorithm>
 +#include <cmath>
 +#include <cstdio>
 +#include <cstdlib>
@@ -5715,8 +5716,18 @@ index e842dcc..09a8bf6 100644
 +    // The backdrop (sky and distant scenery): drawn as cells close to the camera, but meant to
 +    // be at infinity. It gets the separation shear only, not the eye offset that puts the
 +    // convergence plane on the screen, so it sits behind the screen at the far field's
-+    // disparity instead of in front of it.
++    // disparity instead of in front of it. A fraction of the eye offset is kept (0 puts it all
++    // on one plane, which reads as a flat card; 1 is the world's, in front), so the sky's own
++    // depth survives. CONKER_SKY_EYE_OFFSET overrides the default.
 +    constexpr uint32_t conkerStereoSkyMatrixId = 0x434B0002;
++    constexpr float conkerSkyEyeOffsetDefault = 0.25f;
++    static float conkerSkyEyeOffset() {
++        static const float value = []() {
++            const char *env = std::getenv("CONKER_SKY_EYE_OFFSET");
++            return (env != nullptr) ? std::clamp(float(std::atof(env)), 0.0f, 1.0f) : conkerSkyEyeOffsetDefault;
++        }();
++        return value;
++    }
 +
      inline void adjustProjectionMatrix(interop::float4x4 &matrix, const float aspectRatioScale) {
          matrix[0][0] *= aspectRatioScale;
@@ -5762,7 +5773,7 @@ index e842dcc..09a8bf6 100644
      // ProjectionProcessor
  
      ProjectionProcessor::ProjectionProcessor() { }
-@@ -41,16 +92,73 @@ namespace RT64 {
+@@ -41,16 +103,73 @@ namespace RT64 {
              drawData.prevViewProjTransforms = drawData.viewProjTransforms;
          }
  
@@ -5779,10 +5790,9 @@ index e842dcc..09a8bf6 100644
          for (size_t s = 0; s < p.curFrame->orthographicScenes.size(); s++) {
 -            processScene(p, p.curFrame->orthographicScenes[s], s);
 +            processScene(p, p.curFrame->orthographicScenes[s], s, frameTagged);
-         }
-     }
- 
--    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
++        }
++    }
++
 +    bool ProjectionProcessor::frameHasStereoWorldProjection(const ProcessParams &p) {
 +        if (!p.stereoEnabled) {
 +            return false;
@@ -5801,11 +5811,12 @@ index e842dcc..09a8bf6 100644
 +                    }
 +                }
 +            }
-+        }
+         }
 +
 +        return false;
-+    }
-+
+     }
+ 
+-    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
 +    bool ProjectionProcessor::findStereoWorldCamera(const GameFrame &frame, const WorkloadQueue &workloadQueue, hlslpp::float4x4 &view, hlslpp::float4x4 &proj) {
 +        float bestArea = -1.0f;
 +        for (const GameScene &scene : frame.perspectiveScenes) {
@@ -5839,7 +5850,7 @@ index e842dcc..09a8bf6 100644
          for (size_t i = 0; i < scene.projections.size(); i++) {
              const GameIndices::Projection &sceneProj = scene.projections[i];
              Workload &workload = p.workloadQueue->workloads[sceneProj.workloadIndex];
-@@ -83,6 +191,9 @@ namespace RT64 {
+@@ -83,6 +202,9 @@ namespace RT64 {
              const uint32_t curProjGroupIndex = workload.drawData.viewProjTransformGroups[proj.transformsIndex];
              const TransformGroup &curProjGroup = workload.drawData.transformGroups[curProjGroupIndex];
              bool adjustAspectRatio = (curProjGroup.aspectMode == G_EX_ASPECT_ADJUST);
@@ -5849,7 +5860,7 @@ index e842dcc..09a8bf6 100644
              if (curProjGroup.aspectMode == G_EX_ASPECT_AUTO) {
                  FixedRect intersectionRect = proj.scissorRect;
                  if (proj.usesViewport()) {
-@@ -92,13 +203,43 @@ namespace RT64 {
+@@ -92,13 +214,43 @@ namespace RT64 {
                  }
  
                  if (!intersectionRect.isEmpty()) {
@@ -5894,7 +5905,7 @@ index e842dcc..09a8bf6 100644
              interop::float4x4 &viewMatrix = drawData.modViewTransforms[proj.transformsIndex];
              interop::float4x4 &projMatrix = drawData.modProjTransforms[proj.transformsIndex];
              interop::float4x4 &viewProjMatrix = drawData.modViewProjTransforms[proj.transformsIndex];
-@@ -112,17 +253,64 @@ namespace RT64 {
+@@ -112,17 +264,64 @@ namespace RT64 {
                  projMatrix = workload.debuggerCamera.projMatrix;
              }
  
@@ -5964,7 +5975,7 @@ index e842dcc..09a8bf6 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +328,134 @@ namespace RT64 {
+@@ -140,10 +339,134 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
@@ -6041,8 +6052,8 @@ index e842dcc..09a8bf6 100644
 +                // 1/tan(half horizontal FoV), after RT64's widescreen aspect adjustment;
 +                // the shear above leaves it untouched.
 +                const float tanHalfH = (std::abs(projMatrix[0][0]) > 1e-8f) ? (1.0f / projMatrix[0][0]) : 0.0f;
-+                if ((tanHalfH != 0.0f) && (p.stereoConvergence > 0.0f) && !conkerSkyProjection) {
-+                    const float eyeBaseline = p.stereoSeparation * tanHalfH * p.stereoConvergence;
++                if ((tanHalfH != 0.0f) && (p.stereoConvergence > 0.0f)) {
++                    const float eyeBaseline = p.stereoSeparation * tanHalfH * p.stereoConvergence * (conkerSkyProjection ? conkerSkyEyeOffset() : 1.0f);
 +                    interop::float4x4 viewTranslation = interop::float4x4::identity();
 +                    // hlslpp follows HLSL's row-vector convention (clip = pos * view * proj),
 +                    // so the view-space translation applies after the view, on the right;
