@@ -5689,7 +5689,7 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..74d4e76 100644
+index e842dcc..14ae6eb 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
 @@ -4,17 +4,88 @@
@@ -5720,7 +5720,7 @@ index e842dcc..74d4e76 100644
 +    // on one plane, which reads as a flat card; 1 is the world's, in front), so the sky's own
 +    // depth survives. CONKER_SKY_EYE_OFFSET overrides the default.
 +    constexpr uint32_t conkerStereoSkyMatrixId = 0x434B0002;
-+    constexpr float conkerSkyEyeOffsetDefault = 0.25f;
++    constexpr float conkerSkyEyeOffsetDefault = 0.0f;
 +    // How much of the separation shear the sky gets (1 is the far field's disparity, behind the
 +    // screen; 0 is on the screen plane). CONKER_SKY_SHEAR overrides the default.
 +    static float conkerSkyShear() {
@@ -6000,7 +6000,7 @@ index e842dcc..74d4e76 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +364,145 @@ namespace RT64 {
+@@ -140,10 +364,162 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
@@ -6069,9 +6069,26 @@ index e842dcc..74d4e76 100644
 +                // the convergence distance, and what remains farther out is uncrossed
 +                // (the opposite sign left the whole world pushed forward, whatever the
 +                // convergence, because the constant never cancels).
-+                const float shearScale = conkerSkyProjection ? conkerSkyShear() : 1.0f;
-+                projMatrix[2][0] -= eyeSign * p.stereoSeparation * shearScale;
-+                prevProjTransform[2][0] -= eyeSign * p.stereoSeparation * shearScale;
++                if (conkerSkyProjection) {
++                    // The backdrop's layers (sky, clouds) are built with projections of their own, and the
++                    // z->x shear below assumes w is exactly z, which leaves layers at different depths. Shift
++                    // clip x by a multiple of clip w instead (every column's w term goes into x), a constant
++                    // screen shift whatever the projection is, with the sign the world's shear has.
++                    const auto shearByW = [&](interop::float4x4 &matrix) {
++                        const float wSign = (float(matrix[2][3]) < 0.0f) ? -1.0f : 1.0f;
++                        const float shift = -eyeSign * p.stereoSeparation * conkerSkyShear() * wSign;
++                        for (int r = 0; r < 4; r++) {
++                            matrix[r][0] = float(matrix[r][0]) + shift * float(matrix[r][3]);
++                        }
++                    };
++
++                    shearByW(projMatrix);
++                    shearByW(prevProjTransform);
++                }
++                else {
++                    projMatrix[2][0] -= eyeSign * p.stereoSeparation;
++                    prevProjTransform[2][0] -= eyeSign * p.stereoSeparation;
++                }
 +
 +                // The eye offset that puts the convergence plane on the screen is derived
 +                // from the live horizontal half-FoV: the projection's x scale is P00 =
