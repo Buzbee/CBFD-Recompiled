@@ -259,6 +259,13 @@ extern "C" void conker_stereo_sky_begin(uint8_t* rdram, recomp_context* ctx) {
         return;
     }
 
+    // CONKER_SKY_LOG: whether, and how often, the backdrop routine runs in this level.
+    static const bool skyLog = SDL_getenv("CONKER_SKY_LOG") != nullptr;
+    static int skyLogCount = 0;
+    if (skyLog && ((skyLogCount++ % 120) == 0)) {
+        std::fprintf(stderr, "[host] sky routine ran (call %d)\n", skyLogCount);
+    }
+
     gpr dl = ctx->r4;
     put_projection_group(rdram, dl, conker_stereo_sky_id, true, camera_interpolation_params);
     ctx->r4 = dl;

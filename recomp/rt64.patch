@@ -5689,7 +5689,7 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..4fa8de6 100644
+index e842dcc..57305f6 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
 @@ -4,17 +4,79 @@
@@ -5790,9 +5790,10 @@ index e842dcc..4fa8de6 100644
          for (size_t s = 0; s < p.curFrame->orthographicScenes.size(); s++) {
 -            processScene(p, p.curFrame->orthographicScenes[s], s);
 +            processScene(p, p.curFrame->orthographicScenes[s], s, frameTagged);
-+        }
-+    }
-+
+         }
+     }
+ 
+-    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
 +    bool ProjectionProcessor::frameHasStereoWorldProjection(const ProcessParams &p) {
 +        if (!p.stereoEnabled) {
 +            return false;
@@ -5811,12 +5812,11 @@ index e842dcc..4fa8de6 100644
 +                    }
 +                }
 +            }
-         }
++        }
 +
 +        return false;
-     }
- 
--    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
++    }
++
 +    bool ProjectionProcessor::findStereoWorldCamera(const GameFrame &frame, const WorkloadQueue &workloadQueue, hlslpp::float4x4 &view, hlslpp::float4x4 &proj) {
 +        float bestArea = -1.0f;
 +        for (const GameScene &scene : frame.perspectiveScenes) {
@@ -5905,7 +5905,7 @@ index e842dcc..4fa8de6 100644
              interop::float4x4 &viewMatrix = drawData.modViewTransforms[proj.transformsIndex];
              interop::float4x4 &projMatrix = drawData.modProjTransforms[proj.transformsIndex];
              interop::float4x4 &viewProjMatrix = drawData.modViewProjTransforms[proj.transformsIndex];
-@@ -112,17 +264,64 @@ namespace RT64 {
+@@ -112,17 +264,74 @@ namespace RT64 {
                  projMatrix = workload.debuggerCamera.projMatrix;
              }
  
@@ -5948,6 +5948,16 @@ index e842dcc..4fa8de6 100644
 +            // Conker: a camera cut shows the new shot on every in-between frame, not a blend
 +            // of the two shots' cameras.
 +            const bool conkerSkyProjection = (curProjGroup.matrixId == conkerStereoSkyMatrixId);
++            // CONKER_SKY_LOG: the backdrop's projections as the renderer sees them (the first few).
++            {
++                static const bool skyLog = std::getenv("CONKER_SKY_LOG") != nullptr;
++                static int skyLogCount = 0;
++                if (skyLog && p.stereoEnabled && (proj.type == Projection::Type::Perspective) && (skyLogCount < 40)) {
++                    std::fprintf(stderr, "[RT64] sky log: proj id %08X eye %d sky %d offset %.2f\n",
++                        curProjGroup.matrixId, p.stereoEye, conkerSkyProjection ? 1 : 0, double(conkerSkyEyeOffset()));
++                    skyLogCount++;
++                }
++            }
 +            const bool cameraCut = p.stereoCameraCut && ((curProjGroup.matrixId == conkerStereoWorldMatrixId) || conkerSkyProjection);
 +            if ((prevProjMatrix != nullptr) && (prevViewMatrix != nullptr) && (rigidBody != nullptr) && !cameraCut) {
                  const interop::float4x4 curViewTransform = viewMatrix;
@@ -5975,7 +5985,7 @@ index e842dcc..4fa8de6 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +339,134 @@ namespace RT64 {
+@@ -140,10 +349,134 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
