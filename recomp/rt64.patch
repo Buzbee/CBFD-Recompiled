@@ -5689,7 +5689,7 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..57305f6 100644
+index e842dcc..c27e17d 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
 @@ -4,17 +4,79 @@
@@ -5790,14 +5790,13 @@ index e842dcc..57305f6 100644
          for (size_t s = 0; s < p.curFrame->orthographicScenes.size(); s++) {
 -            processScene(p, p.curFrame->orthographicScenes[s], s);
 +            processScene(p, p.curFrame->orthographicScenes[s], s, frameTagged);
-         }
-     }
- 
--    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
++        }
++    }
++
 +    bool ProjectionProcessor::frameHasStereoWorldProjection(const ProcessParams &p) {
 +        if (!p.stereoEnabled) {
 +            return false;
-+        }
+         }
 +
 +        for (const GameScene &scene : p.curFrame->perspectiveScenes) {
 +            for (const GameIndices::Projection &sceneProj : scene.projections) {
@@ -5844,8 +5843,9 @@ index e842dcc..57305f6 100644
 +        }
 +
 +        return (bestArea >= 0.0f);
-+    }
-+
+     }
+ 
+-    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
 +    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex, bool frameHasStereoWorldProjection) {
          for (size_t i = 0; i < scene.projections.size(); i++) {
              const GameIndices::Projection &sceneProj = scene.projections[i];
@@ -5952,9 +5952,9 @@ index e842dcc..57305f6 100644
 +            {
 +                static const bool skyLog = std::getenv("CONKER_SKY_LOG") != nullptr;
 +                static int skyLogCount = 0;
-+                if (skyLog && p.stereoEnabled && (proj.type == Projection::Type::Perspective) && (skyLogCount < 40)) {
-+                    std::fprintf(stderr, "[RT64] sky log: proj id %08X eye %d sky %d offset %.2f\n",
-+                        curProjGroup.matrixId, p.stereoEye, conkerSkyProjection ? 1 : 0, double(conkerSkyEyeOffset()));
++                if (skyLog && p.stereoEnabled && (conkerSkyProjection || (proj.type == Projection::Type::Perspective)) && (skyLogCount < 40)) {
++                    std::fprintf(stderr, "[RT64] sky log: proj id %08X type %d eye %d sky %d offset %.2f\n",
++                        curProjGroup.matrixId, int(proj.type), p.stereoEye, conkerSkyProjection ? 1 : 0, double(conkerSkyEyeOffset()));
 +                    skyLogCount++;
 +                }
 +            }
@@ -5985,7 +5985,7 @@ index e842dcc..57305f6 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +349,134 @@ namespace RT64 {
+@@ -140,10 +349,144 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
@@ -6086,6 +6086,16 @@ index e842dcc..57305f6 100644
 +
 +                    prevViewTransform = hlslpp::mul(prevViewTransform, viewTranslation);
 +                }
++            }
++
++            // The backdrop drawn with a flat (orthographic) projection is a painted picture: left
++            // alone it sits on the screen plane, in front of the distant world. Shift it to the far
++            // field's disparity, as the perspective shear does (an orthographic w is constant, so
++            // the shear's z term becomes a plain shift).
++            if (p.stereoEnabled && conkerSkyProjection && (proj.type == Projection::Type::Orthographic) && (p.stereoSeparation > 0.0f)) {
++                const float eyeSign = (p.stereoEye == 0) ? -1.0f : 1.0f;
++                projMatrix[3][0] -= eyeSign * p.stereoSeparation * projMatrix[3][3];
++                prevProjTransform[3][0] -= eyeSign * p.stereoSeparation * prevProjTransform[3][3];
 +            }
 +
              viewProjMatrix = hlslpp::mul(viewMatrix, projMatrix);
