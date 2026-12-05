@@ -5689,10 +5689,10 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..14ae6eb 100644
+index e842dcc..a64b012 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
-@@ -4,17 +4,88 @@
+@@ -4,17 +4,125 @@
  
  #include "rt64_projection_processor.h"
  
@@ -5700,6 +5700,8 @@ index e842dcc..14ae6eb 100644
 +#include <cmath>
 +#include <cstdio>
 +#include <cstdlib>
++#include <string>
++#include <vector>
 +
 +#include "common/rt64_fblog.h"
  #include "common/rt64_math.h"
@@ -5723,12 +5725,47 @@ index e842dcc..14ae6eb 100644
 +    constexpr float conkerSkyEyeOffsetDefault = 0.0f;
 +    // How much of the separation shear the sky gets (1 is the far field's disparity, behind the
 +    // screen; 0 is on the screen plane). CONKER_SKY_SHEAR overrides the default.
++    // The backdrop's layers (sky, clouds), in the order the game draws them in a scene, can have a
++    // shear each: CONKER_SKY_SHEARS=a,b,c (the last one goes on for any further layers). Without it
++    // every layer gets CONKER_SKY_SHEAR.
++    static float conkerSkyShearFor(int layer);
 +    static float conkerSkyShear() {
 +        static const float value = []() {
 +            const char *env = std::getenv("CONKER_SKY_SHEAR");
 +            return (env != nullptr) ? std::clamp(float(std::atof(env)), -50.0f, 50.0f) : 1.0f;
 +        }();
 +        return value;
++    }
++    static float conkerSkyShearFor(int layer) {
++        static const std::vector<float> shears = []() {
++            std::vector<float> list;
++            const char *env = std::getenv("CONKER_SKY_SHEARS");
++            if (env != nullptr) {
++                std::string text(env);
++                size_t start = 0;
++                while (start <= text.size()) {
++                    const size_t comma = text.find(',', start);
++                    const std::string item = text.substr(start, (comma == std::string::npos) ? std::string::npos : (comma - start));
++                    if (!item.empty()) {
++                        list.push_back(std::clamp(float(std::atof(item.c_str())), -50.0f, 50.0f));
++                    }
++
++                    if (comma == std::string::npos) {
++                        break;
++                    }
++
++                    start = comma + 1;
++                }
++            }
++
++            return list;
++        }();
++
++        if (shears.empty()) {
++            return conkerSkyShear();
++        }
++
++        return shears[std::min<size_t>(size_t(std::max(layer, 0)), shears.size() - 1)];
 +    }
 +    static float conkerSkyEyeOffset() {
 +        static const float value = []() {
@@ -5782,7 +5819,7 @@ index e842dcc..14ae6eb 100644
      // ProjectionProcessor
  
      ProjectionProcessor::ProjectionProcessor() { }
-@@ -41,16 +112,73 @@ namespace RT64 {
+@@ -41,16 +149,75 @@ namespace RT64 {
              drawData.prevViewProjTransforms = drawData.viewProjTransforms;
          }
  
@@ -5799,14 +5836,13 @@ index e842dcc..14ae6eb 100644
          for (size_t s = 0; s < p.curFrame->orthographicScenes.size(); s++) {
 -            processScene(p, p.curFrame->orthographicScenes[s], s);
 +            processScene(p, p.curFrame->orthographicScenes[s], s, frameTagged);
-         }
-     }
- 
--    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
++        }
++    }
++
 +    bool ProjectionProcessor::frameHasStereoWorldProjection(const ProcessParams &p) {
 +        if (!p.stereoEnabled) {
 +            return false;
-+        }
+         }
 +
 +        for (const GameScene &scene : p.curFrame->perspectiveScenes) {
 +            for (const GameIndices::Projection &sceneProj : scene.projections) {
@@ -5853,13 +5889,16 @@ index e842dcc..14ae6eb 100644
 +        }
 +
 +        return (bestArea >= 0.0f);
-+    }
-+
+     }
+ 
+-    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
 +    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex, bool frameHasStereoWorldProjection) {
++        // Which of the scene's backdrop projections this is (the layers are drawn in order).
++        int conkerSkyOrdinal = 0;
          for (size_t i = 0; i < scene.projections.size(); i++) {
              const GameIndices::Projection &sceneProj = scene.projections[i];
              Workload &workload = p.workloadQueue->workloads[sceneProj.workloadIndex];
-@@ -83,6 +211,9 @@ namespace RT64 {
+@@ -83,6 +250,9 @@ namespace RT64 {
              const uint32_t curProjGroupIndex = workload.drawData.viewProjTransformGroups[proj.transformsIndex];
              const TransformGroup &curProjGroup = workload.drawData.transformGroups[curProjGroupIndex];
              bool adjustAspectRatio = (curProjGroup.aspectMode == G_EX_ASPECT_ADJUST);
@@ -5869,7 +5908,7 @@ index e842dcc..14ae6eb 100644
              if (curProjGroup.aspectMode == G_EX_ASPECT_AUTO) {
                  FixedRect intersectionRect = proj.scissorRect;
                  if (proj.usesViewport()) {
-@@ -92,13 +223,43 @@ namespace RT64 {
+@@ -92,13 +262,43 @@ namespace RT64 {
                  }
  
                  if (!intersectionRect.isEmpty()) {
@@ -5914,7 +5953,7 @@ index e842dcc..14ae6eb 100644
              interop::float4x4 &viewMatrix = drawData.modViewTransforms[proj.transformsIndex];
              interop::float4x4 &projMatrix = drawData.modProjTransforms[proj.transformsIndex];
              interop::float4x4 &viewProjMatrix = drawData.modViewProjTransforms[proj.transformsIndex];
-@@ -112,17 +273,80 @@ namespace RT64 {
+@@ -112,17 +312,83 @@ namespace RT64 {
                  projMatrix = workload.debuggerCamera.projMatrix;
              }
  
@@ -5957,15 +5996,18 @@ index e842dcc..14ae6eb 100644
 +            // Conker: a camera cut shows the new shot on every in-between frame, not a blend
 +            // of the two shots' cameras.
 +            const bool conkerSkyProjection = (curProjGroup.matrixId == conkerStereoSkyMatrixId);
++            const int conkerSkyLayer = conkerSkyProjection ? conkerSkyOrdinal++ : 0;
 +            // CONKER_SKY_LOG: the backdrop's projections as the renderer sees them (the first few
 +            // of them), and a sample of the other projections' ids and types.
 +            {
 +                static const bool skyLog = std::getenv("CONKER_SKY_LOG") != nullptr;
 +                static int skyLogCount = 0;
 +                static int otherLogCount = 0;
-+                if (skyLog && p.stereoEnabled && conkerSkyProjection && (skyLogCount < 40)) {
-+                    std::fprintf(stderr, "[RT64] sky log: SKY proj type %d eye %d offset %.2f shear %.2f\n",
-+                        int(proj.type), p.stereoEye, double(conkerSkyEyeOffset()), double(conkerSkyShear()));
++                if (skyLog && p.stereoEnabled && conkerSkyProjection && (skyLogCount < 80)) {
++                    std::fprintf(stderr, "[RT64] sky log: SKY scene %zu layer %d type %d eye %d offset %.2f shear %.2f m00 %.3f m11 %.3f m22 %.3f m32 %.3f m23 %.3f m33 %.3f scissor %.0f\n",
++                        sceneIndex, conkerSkyLayer, int(proj.type), p.stereoEye, double(conkerSkyEyeOffset()), double(conkerSkyShearFor(conkerSkyLayer)),
++                        double(projMatrix[0][0]), double(projMatrix[1][1]), double(projMatrix[2][2]), double(projMatrix[3][2]), double(projMatrix[2][3]), double(projMatrix[3][3]),
++                        double(proj.scissorRect.width(true, true)) * double(proj.scissorRect.height(true, true)));
 +                    skyLogCount++;
 +                }
 +                else if (skyLog && p.stereoEnabled && !conkerSkyProjection && ((otherLogCount++ % 300) == 0) && (otherLogCount < 6000)) {
@@ -6000,7 +6042,7 @@ index e842dcc..14ae6eb 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +364,162 @@ namespace RT64 {
+@@ -140,10 +406,162 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
@@ -6076,7 +6118,7 @@ index e842dcc..14ae6eb 100644
 +                    // screen shift whatever the projection is, with the sign the world's shear has.
 +                    const auto shearByW = [&](interop::float4x4 &matrix) {
 +                        const float wSign = (float(matrix[2][3]) < 0.0f) ? -1.0f : 1.0f;
-+                        const float shift = -eyeSign * p.stereoSeparation * conkerSkyShear() * wSign;
++                        const float shift = -eyeSign * p.stereoSeparation * conkerSkyShearFor(conkerSkyLayer) * wSign;
 +                        for (int r = 0; r < 4; r++) {
 +                            matrix[r][0] = float(matrix[r][0]) + shift * float(matrix[r][3]);
 +                        }
