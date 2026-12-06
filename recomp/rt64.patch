@@ -3088,10 +3088,10 @@ index 778e08b..f53d597 100644
          void updatePerspective(const hlslpp::float4x4 &prevTransform, const hlslpp::float4x4 &curTransform, uint8_t perspInterpolation);
  
 diff --git a/src/hle/rt64_rsp.cpp b/src/hle/rt64_rsp.cpp
-index 1da2550..fcc2fae 100644
+index 1da2550..0ae591e 100644
 --- a/src/hle/rt64_rsp.cpp
 +++ b/src/hle/rt64_rsp.cpp
-@@ -4,10 +4,17 @@
+@@ -4,10 +4,18 @@
  
  #include "rt64_rsp.h"
  
@@ -3102,6 +3102,7 @@ index 1da2550..fcc2fae 100644
 +#include <cmath>
 +#include <cstdio>
 +#include <cstdlib>
++#include <cstring>
  
  #include "../include/rt64_extended_gbi.h"
  #include "common/rt64_common.h"
@@ -3109,7 +3110,7 @@ index 1da2550..fcc2fae 100644
  #include "common/rt64_math.h"
  #include "gbi/rt64_f3d.h"
  #include "shared/rt64_rsp_fog.h"
-@@ -56,12 +63,17 @@ namespace RT64 {
+@@ -56,12 +64,17 @@ namespace RT64 {
          lights.fill({});
          segments.fill(0);
          viewportStack[0] = {};
@@ -3127,7 +3128,7 @@ index 1da2550..fcc2fae 100644
          curTransformIndex = 0;
          curFogIndex = 0;
          curLightIndex = 0;
-@@ -165,6 +177,12 @@ namespace RT64 {
+@@ -165,6 +178,12 @@ namespace RT64 {
              projectionMatrixPhysicalAddress = fromSegmentedMasked(address);
              projectionMatrixChanged = true;
              projectionMatrixInversed = false;
@@ -3140,7 +3141,7 @@ index 1da2550..fcc2fae 100644
          }
          // Modelview matrix.
          else {
-@@ -224,6 +242,7 @@ namespace RT64 {
+@@ -224,6 +243,7 @@ namespace RT64 {
              invViewProjMatrixStack[projectionMatrixStackSize] = invViewProjMatrixStack[projectionMatrixStackSize - 1];
              projectionMatrixSegmentedAddressStack[projectionMatrixStackSize] = projectionMatrixSegmentedAddressStack[projectionMatrixStackSize - 1];
              projectionMatrixPhysicalAddressStack[projectionMatrixStackSize] = projectionMatrixPhysicalAddressStack[projectionMatrixStackSize - 1];
@@ -3148,7 +3149,7 @@ index 1da2550..fcc2fae 100644
              projectionMatrixStackSize++;
          }
      }
-@@ -234,6 +253,7 @@ namespace RT64 {
+@@ -234,6 +254,7 @@ namespace RT64 {
              modelViewProjChanged = true;
              projectionMatrixChanged = true;
              projectionMatrixInversed = false;
@@ -3156,7 +3157,7 @@ index 1da2550..fcc2fae 100644
          }
      }
      
-@@ -427,6 +447,215 @@ namespace RT64 {
+@@ -427,6 +448,215 @@ namespace RT64 {
          setVertexCommon<false, sizeof(VertexEXV1)>(rdramAddress, dstIndex, dstIndex + vtxCount);
      }
  
@@ -3372,7 +3373,7 @@ index 1da2550..fcc2fae 100644
      void RSP::setVertexColorPD(uint32_t address) {
          vertexColorPDAddress = fromSegmentedMasked(address);
      }
-@@ -451,10 +680,11 @@ namespace RT64 {
+@@ -451,10 +681,11 @@ namespace RT64 {
      void RSP::addCurrentProjection(Projection::Type type) {
          const int workloadCursor = state->ext.workloadQueue->writeCursor;
          Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
@@ -3387,7 +3388,7 @@ index 1da2550..fcc2fae 100644
          }
  
          FramebufferPair &fbPair = workload.fbPairs[workload.currentFramebufferPairIndex()];
-@@ -471,6 +701,8 @@ namespace RT64 {
+@@ -471,6 +702,8 @@ namespace RT64 {
              drawData.viewProjTransformGroups.emplace_back(extended.curViewProjMatrixIdGroupIndex);
              drawData.rspViewports.emplace_back(viewportStack[viewportStackSize - 1]);
              drawData.viewportOrigins.emplace_back(extended.viewportOriginStack[viewportStackSize - 1]);
@@ -3396,7 +3397,7 @@ index 1da2550..fcc2fae 100644
  
              for (uint32_t j = 0; j < 4; j++) {
                  drawData.viewportClipRatios.emplace_back(clipRatios[j]);
-@@ -506,13 +738,18 @@ namespace RT64 {
+@@ -506,13 +739,18 @@ namespace RT64 {
          const int workloadCursor = state->ext.workloadQueue->writeCursor;
          Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
  
@@ -3416,7 +3417,7 @@ index 1da2550..fcc2fae 100644
          // ModelViewProj is only updated when a vertex is processed and the flag is enabled.
          auto &worldTransforms = workload.drawData.worldTransforms;
          auto &worldTransformGroups = workload.drawData.worldTransformGroups;
-@@ -520,6 +757,12 @@ namespace RT64 {
+@@ -520,6 +758,12 @@ namespace RT64 {
          auto &worldTransformPhysicalAddresses = workload.drawData.worldTransformPhysicalAddresses;
          auto &worldTransformVertexIndices = workload.drawData.worldTransformVertexIndices;
          bool addWorldTransform = (modelViewProjChanged || modelViewProjInserted);
@@ -3429,7 +3430,7 @@ index 1da2550..fcc2fae 100644
          if (modelViewProjChanged) {
              computeModelViewProj();
              curTransformIndex = static_cast<uint16_t>(worldTransforms.size());
-@@ -731,6 +974,22 @@ namespace RT64 {
+@@ -731,6 +975,22 @@ namespace RT64 {
                  tcFloats.emplace_back((float)((double)((vertices[i].s) * TextureSc) / Divisor));
                  tcFloats.emplace_back((float)((double)((vertices[i].t) * TextureTc) / Divisor));
              }
@@ -3452,7 +3453,7 @@ index 1da2550..fcc2fae 100644
          }
      }
  
-@@ -841,7 +1100,12 @@ namespace RT64 {
+@@ -841,7 +1101,12 @@ namespace RT64 {
          const uint32_t globalIndex = indices[vtxIndex];
          const float screenZ = workload.drawData.posScreen[globalIndex][2] * DepthRange;
          const float zValueFloat = zValue / 65536.0f;
@@ -3466,7 +3467,7 @@ index 1da2550..fcc2fae 100644
              const uint32_t rdramAddress = fromSegmentedMasked(branchDl);
              *dl = reinterpret_cast<DisplayList *>(state->fromRDRAM(rdramAddress)) - 1;
          }
-@@ -910,6 +1174,36 @@ namespace RT64 {
+@@ -910,6 +1175,36 @@ namespace RT64 {
          viewport.translate.y = float(vp->vtrans[0] + offy) / 4.0f;
          viewport.translate.z = float(vp->vtrans[3]) / DepthRange;
          extended.viewportOriginStack[viewportStackSize - 1] = ori;
@@ -3503,7 +3504,7 @@ index 1da2550..fcc2fae 100644
          viewportChanged = true;
      }
  
-@@ -917,6 +1211,8 @@ namespace RT64 {
+@@ -917,6 +1212,8 @@ namespace RT64 {
          if (viewportStackSize < RSP_EXTENDED_STACK_SIZE) {
              viewportStack[viewportStackSize] = viewportStack[viewportStackSize - 1];
              extended.viewportOriginStack[viewportStackSize] = extended.viewportOriginStack[viewportStackSize - 1];
@@ -3512,21 +3513,24 @@ index 1da2550..fcc2fae 100644
              viewportStackSize++;
          }
      }
-@@ -1067,9 +1363,96 @@ namespace RT64 {
+@@ -1067,9 +1364,99 @@ namespace RT64 {
          Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
          FramebufferPair &fbPair = workload.fbPairs[workload.currentFramebufferPairIndex()];
          const Projection::Type projType = getCurrentProjectionType();
 -        if (!fbPair.inProjection(curViewProjIndex, projType)) {
 +
 +        // Conker: the backdrop's translucent cloud draws go in a projection of their own, so stereo can give
-+        // them another depth than the rest of the backdrop (CONKER_SKY_SPLIT=1). They are told apart by the
++        // them another depth than the rest of the backdrop (on; CONKER_SKY_SPLIT=off turns it off). They are told apart by the
 +        // blender of the other mode, which is set by the time a triangle is drawn: the top half of its low word
 +        // (CONKER_SKY_CLOUD_BLEND, in hex, 04D1 by default). The vertices were loaded under the backdrop's
 +        // group; the cloud triangles move theirs to a copy of that transform made under the group of the clouds.
 +        uint32_t drawViewProjIndex = curViewProjIndex;
 +        bool skyFamily = false;
 +        {
-+            static const bool skySplit = (std::getenv("CONKER_SKY_SPLIT") != nullptr);
++            static const bool skySplit = []() {
++                const char *env = std::getenv("CONKER_SKY_SPLIT");
++                return (env == nullptr) || ((std::strcmp(env, "0") != 0) && (std::strcmp(env, "off") != 0));
++            }();
 +            if (skySplit && (curViewProjIndex < workload.drawData.viewProjTransformGroups.size())) {
 +                constexpr uint32_t skyId = 0x434B0002;
 +                constexpr uint32_t skyCloudId = 0x434B0003;
@@ -3611,7 +3615,7 @@ index 1da2550..fcc2fae 100644
          }
  
          // Check if the texture needs to be updated.
-@@ -1117,6 +1500,12 @@ namespace RT64 {
+@@ -1117,6 +1504,12 @@ namespace RT64 {
              used[a] = used[b] = used[c] = true;
          }
  
@@ -3624,7 +3628,7 @@ index 1da2550..fcc2fae 100644
          // Indicates the vertex has been used in a tri. Whatever routines modify the vertex afterwards must use a new index instead.
  
          for (int i = 0; i < 3; i++) {
-@@ -1152,6 +1541,16 @@ namespace RT64 {
+@@ -1152,6 +1545,16 @@ namespace RT64 {
  
              const interop::RSPViewport &viewport = viewportStack[viewportStackSize - 1];
              const FixedRect viewportClipRect = viewport.rect(clipRatios.data());
@@ -3641,7 +3645,7 @@ index 1da2550..fcc2fae 100644
              drawRect = viewportClipRect.intersection(scissorRect.intersection(drawRect));
              if (!drawRect.isNull()) {
                  fbPair.drawColorRect.merge(drawRect);
-@@ -1282,6 +1681,8 @@ namespace RT64 {
+@@ -1282,6 +1685,8 @@ namespace RT64 {
          extended.viewProjMatrixIdStackSize = 1;
          extended.viewProjMatrixIdStackChanged = false;
          extended.curViewProjMatrixIdGroupIndex = 0;
@@ -5856,10 +5860,10 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..6616cc7 100644
+index e842dcc..75e14f8 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
-@@ -4,17 +4,128 @@
+@@ -4,17 +4,134 @@
  
  #include "rt64_projection_processor.h"
  
@@ -5902,7 +5906,7 @@ index e842dcc..6616cc7 100644
 +    static float conkerSkyShear() {
 +        static const float value = []() {
 +            const char *env = std::getenv("CONKER_SKY_SHEAR");
-+            return (env != nullptr) ? std::clamp(float(std::atof(env)), -50.0f, 50.0f) : 1.0f;
++            return (env != nullptr) ? std::clamp(float(std::atof(env)), -50.0f, 50.0f) : -1.0f;
 +        }();
 +        return value;
 +    }
@@ -5932,7 +5936,13 @@ index e842dcc..6616cc7 100644
 +        }();
 +
 +        if (shears.empty()) {
-+            return conkerSkyShear();
++            // Without CONKER_SKY_SHEARS: CONKER_SKY_SHEAR for every layer if it is set, else the defaults, the
++            // backdrop at -1 and the clouds a little further, at -1.5.
++            if (std::getenv("CONKER_SKY_SHEAR") != nullptr) {
++                return conkerSkyShear();
++            }
++
++            return (layer >= 1) ? -1.5f : -1.0f;
 +        }
 +
 +        return shears[std::min<size_t>(size_t(std::max(layer, 0)), shears.size() - 1)];
@@ -5989,7 +5999,7 @@ index e842dcc..6616cc7 100644
      // ProjectionProcessor
  
      ProjectionProcessor::ProjectionProcessor() { }
-@@ -41,16 +152,73 @@ namespace RT64 {
+@@ -41,16 +158,73 @@ namespace RT64 {
              drawData.prevViewProjTransforms = drawData.viewProjTransforms;
          }
  
@@ -6027,7 +6037,7 @@ index e842dcc..6616cc7 100644
 +                    }
 +                }
 +            }
-+        }
+         }
 +
 +        return false;
 +    }
@@ -6056,7 +6066,7 @@ index e842dcc..6616cc7 100644
 +                    proj = drawData.projTransforms[proj_.transformsIndex];
 +                }
 +            }
-         }
++        }
 +
 +        return (bestArea >= 0.0f);
      }
@@ -6066,7 +6076,7 @@ index e842dcc..6616cc7 100644
          for (size_t i = 0; i < scene.projections.size(); i++) {
              const GameIndices::Projection &sceneProj = scene.projections[i];
              Workload &workload = p.workloadQueue->workloads[sceneProj.workloadIndex];
-@@ -83,6 +251,9 @@ namespace RT64 {
+@@ -83,6 +257,9 @@ namespace RT64 {
              const uint32_t curProjGroupIndex = workload.drawData.viewProjTransformGroups[proj.transformsIndex];
              const TransformGroup &curProjGroup = workload.drawData.transformGroups[curProjGroupIndex];
              bool adjustAspectRatio = (curProjGroup.aspectMode == G_EX_ASPECT_ADJUST);
@@ -6076,7 +6086,7 @@ index e842dcc..6616cc7 100644
              if (curProjGroup.aspectMode == G_EX_ASPECT_AUTO) {
                  FixedRect intersectionRect = proj.scissorRect;
                  if (proj.usesViewport()) {
-@@ -92,13 +263,43 @@ namespace RT64 {
+@@ -92,13 +269,43 @@ namespace RT64 {
                  }
  
                  if (!intersectionRect.isEmpty()) {
@@ -6121,7 +6131,7 @@ index e842dcc..6616cc7 100644
              interop::float4x4 &viewMatrix = drawData.modViewTransforms[proj.transformsIndex];
              interop::float4x4 &projMatrix = drawData.modProjTransforms[proj.transformsIndex];
              interop::float4x4 &viewProjMatrix = drawData.modViewProjTransforms[proj.transformsIndex];
-@@ -112,17 +313,98 @@ namespace RT64 {
+@@ -112,17 +319,98 @@ namespace RT64 {
                  projMatrix = workload.debuggerCamera.projMatrix;
              }
  
@@ -6225,7 +6235,7 @@ index e842dcc..6616cc7 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +422,162 @@ namespace RT64 {
+@@ -140,10 +428,162 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
