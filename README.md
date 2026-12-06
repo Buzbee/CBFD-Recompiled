@@ -97,6 +97,15 @@ The game's sparks, smoke and other screen-space sprites get the depth of what
 they belong to, and shadows sit on the ground in both eyes. Anti-aliasing (MSAA)
 turns itself off while a 3D mode is on.
 
+The sky is hand-drawn 2D art, so it is kept in the background rather than given
+real depth: the backdrop sits as one static picture behind the world and the
+translucent cloud layer drifts slightly in front of it. Experimental variables
+(set before launching): `CONKER_SKY_INFINITY=off` turns the whole treatment off,
+`CONKER_SKY_SHEARS=a,b` sets the backdrop and cloud shear (default `-1,-1.5`),
+`CONKER_SKY_SPLIT=0` keeps the clouds on the backdrop's layer,
+`CONKER_SKY_EYE_OFFSET` adds eye separation to the sky (default 0), and
+`CONKER_SKY_LOG=1` writes `conker_sky_log.txt` for debugging.
+
 ## Leia SR
 
 Set **Graphics API** to `D3D12` (Auto almost always picks it, but falls back to

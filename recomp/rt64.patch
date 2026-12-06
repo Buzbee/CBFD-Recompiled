@@ -118,6 +118,36 @@ index f79adbf..e40a61d 100644
      struct FixedRect {
          int32_t ulx;
          int32_t uly;
+diff --git a/src/common/rt64_conker_sky_log.h b/src/common/rt64_conker_sky_log.h
+new file mode 100644
+index 0000000..3e42c25
+--- /dev/null
++++ b/src/common/rt64_conker_sky_log.h
+@@ -0,0 +1,24 @@
++//
++// RT64
++//
++
++#pragma once
++
++#include <cstdio>
++
++namespace RT64 {
++    // Conker: where CONKER_SKY_LOG writes the backdrop's diagnostics: a file of its own (conker_sky_log.txt, in the
++    // folder the game runs from), written as it goes, so it is complete however the game is started and closed.
++    inline std::FILE *conkerSkyLogStream() {
++        static std::FILE *file = []() {
++            std::FILE *f = std::fopen("conker_sky_log.txt", "w");
++            if (f != nullptr) {
++                std::setvbuf(f, nullptr, _IONBF, 0);
++            }
++
++            return f;
++        }();
++
++        return (file != nullptr) ? file : stderr;
++    }
++};
 diff --git a/src/common/rt64_conker_view_focus.h b/src/common/rt64_conker_view_focus.h
 new file mode 100644
 index 0000000..1d006a6
@@ -3058,10 +3088,10 @@ index 778e08b..f53d597 100644
          void updatePerspective(const hlslpp::float4x4 &prevTransform, const hlslpp::float4x4 &curTransform, uint8_t perspInterpolation);
  
 diff --git a/src/hle/rt64_rsp.cpp b/src/hle/rt64_rsp.cpp
-index 1da2550..19b2276 100644
+index 1da2550..0ae591e 100644
 --- a/src/hle/rt64_rsp.cpp
 +++ b/src/hle/rt64_rsp.cpp
-@@ -4,7 +4,13 @@
+@@ -4,10 +4,18 @@
  
  #include "rt64_rsp.h"
  
@@ -3072,10 +3102,15 @@ index 1da2550..19b2276 100644
 +#include <cmath>
 +#include <cstdio>
 +#include <cstdlib>
++#include <cstring>
  
  #include "../include/rt64_extended_gbi.h"
  #include "common/rt64_common.h"
-@@ -56,6 +62,8 @@ namespace RT64 {
++#include "common/rt64_conker_sky_log.h"
+ #include "common/rt64_math.h"
+ #include "gbi/rt64_f3d.h"
+ #include "shared/rt64_rsp_fog.h"
+@@ -56,12 +64,17 @@ namespace RT64 {
          lights.fill({});
          segments.fill(0);
          viewportStack[0] = {};
@@ -3084,7 +3119,16 @@ index 1da2550..19b2276 100644
          clipRatios[0] = 1;
          clipRatios[1] = 1;
          clipRatios[2] = -1;
-@@ -165,6 +173,12 @@ namespace RT64 {
+         clipRatios[3] = -1;
+         textureState = {};
+         curViewProjIndex = 0;
++        skyCloudBaseIndex = UINT32_MAX;
++        skyCloudIndex = UINT32_MAX;
++        skyCloudWorkload = -1;
+         curTransformIndex = 0;
+         curFogIndex = 0;
+         curLightIndex = 0;
+@@ -165,6 +178,12 @@ namespace RT64 {
              projectionMatrixPhysicalAddress = fromSegmentedMasked(address);
              projectionMatrixChanged = true;
              projectionMatrixInversed = false;
@@ -3097,7 +3141,7 @@ index 1da2550..19b2276 100644
          }
          // Modelview matrix.
          else {
-@@ -224,6 +238,7 @@ namespace RT64 {
+@@ -224,6 +243,7 @@ namespace RT64 {
              invViewProjMatrixStack[projectionMatrixStackSize] = invViewProjMatrixStack[projectionMatrixStackSize - 1];
              projectionMatrixSegmentedAddressStack[projectionMatrixStackSize] = projectionMatrixSegmentedAddressStack[projectionMatrixStackSize - 1];
              projectionMatrixPhysicalAddressStack[projectionMatrixStackSize] = projectionMatrixPhysicalAddressStack[projectionMatrixStackSize - 1];
@@ -3105,7 +3149,7 @@ index 1da2550..19b2276 100644
              projectionMatrixStackSize++;
          }
      }
-@@ -234,6 +249,7 @@ namespace RT64 {
+@@ -234,6 +254,7 @@ namespace RT64 {
              modelViewProjChanged = true;
              projectionMatrixChanged = true;
              projectionMatrixInversed = false;
@@ -3113,7 +3157,7 @@ index 1da2550..19b2276 100644
          }
      }
      
-@@ -427,6 +443,215 @@ namespace RT64 {
+@@ -427,6 +448,215 @@ namespace RT64 {
          setVertexCommon<false, sizeof(VertexEXV1)>(rdramAddress, dstIndex, dstIndex + vtxCount);
      }
  
@@ -3329,7 +3373,7 @@ index 1da2550..19b2276 100644
      void RSP::setVertexColorPD(uint32_t address) {
          vertexColorPDAddress = fromSegmentedMasked(address);
      }
-@@ -451,10 +676,11 @@ namespace RT64 {
+@@ -451,10 +681,11 @@ namespace RT64 {
      void RSP::addCurrentProjection(Projection::Type type) {
          const int workloadCursor = state->ext.workloadQueue->writeCursor;
          Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
@@ -3344,7 +3388,7 @@ index 1da2550..19b2276 100644
          }
  
          FramebufferPair &fbPair = workload.fbPairs[workload.currentFramebufferPairIndex()];
-@@ -471,6 +697,8 @@ namespace RT64 {
+@@ -471,6 +702,8 @@ namespace RT64 {
              drawData.viewProjTransformGroups.emplace_back(extended.curViewProjMatrixIdGroupIndex);
              drawData.rspViewports.emplace_back(viewportStack[viewportStackSize - 1]);
              drawData.viewportOrigins.emplace_back(extended.viewportOriginStack[viewportStackSize - 1]);
@@ -3353,7 +3397,7 @@ index 1da2550..19b2276 100644
  
              for (uint32_t j = 0; j < 4; j++) {
                  drawData.viewportClipRatios.emplace_back(clipRatios[j]);
-@@ -506,13 +734,18 @@ namespace RT64 {
+@@ -506,13 +739,18 @@ namespace RT64 {
          const int workloadCursor = state->ext.workloadQueue->writeCursor;
          Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
  
@@ -3373,7 +3417,7 @@ index 1da2550..19b2276 100644
          // ModelViewProj is only updated when a vertex is processed and the flag is enabled.
          auto &worldTransforms = workload.drawData.worldTransforms;
          auto &worldTransformGroups = workload.drawData.worldTransformGroups;
-@@ -520,6 +753,12 @@ namespace RT64 {
+@@ -520,6 +758,12 @@ namespace RT64 {
          auto &worldTransformPhysicalAddresses = workload.drawData.worldTransformPhysicalAddresses;
          auto &worldTransformVertexIndices = workload.drawData.worldTransformVertexIndices;
          bool addWorldTransform = (modelViewProjChanged || modelViewProjInserted);
@@ -3386,7 +3430,7 @@ index 1da2550..19b2276 100644
          if (modelViewProjChanged) {
              computeModelViewProj();
              curTransformIndex = static_cast<uint16_t>(worldTransforms.size());
-@@ -731,6 +970,22 @@ namespace RT64 {
+@@ -731,6 +975,22 @@ namespace RT64 {
                  tcFloats.emplace_back((float)((double)((vertices[i].s) * TextureSc) / Divisor));
                  tcFloats.emplace_back((float)((double)((vertices[i].t) * TextureTc) / Divisor));
              }
@@ -3409,7 +3453,7 @@ index 1da2550..19b2276 100644
          }
      }
  
-@@ -841,7 +1096,12 @@ namespace RT64 {
+@@ -841,7 +1101,12 @@ namespace RT64 {
          const uint32_t globalIndex = indices[vtxIndex];
          const float screenZ = workload.drawData.posScreen[globalIndex][2] * DepthRange;
          const float zValueFloat = zValue / 65536.0f;
@@ -3423,7 +3467,7 @@ index 1da2550..19b2276 100644
              const uint32_t rdramAddress = fromSegmentedMasked(branchDl);
              *dl = reinterpret_cast<DisplayList *>(state->fromRDRAM(rdramAddress)) - 1;
          }
-@@ -910,6 +1170,36 @@ namespace RT64 {
+@@ -910,6 +1175,36 @@ namespace RT64 {
          viewport.translate.y = float(vp->vtrans[0] + offy) / 4.0f;
          viewport.translate.z = float(vp->vtrans[3]) / DepthRange;
          extended.viewportOriginStack[viewportStackSize - 1] = ori;
@@ -3460,7 +3504,7 @@ index 1da2550..19b2276 100644
          viewportChanged = true;
      }
  
-@@ -917,6 +1207,8 @@ namespace RT64 {
+@@ -917,6 +1212,8 @@ namespace RT64 {
          if (viewportStackSize < RSP_EXTENDED_STACK_SIZE) {
              viewportStack[viewportStackSize] = viewportStack[viewportStackSize - 1];
              extended.viewportOriginStack[viewportStackSize] = extended.viewportOriginStack[viewportStackSize - 1];
@@ -3469,7 +3513,122 @@ index 1da2550..19b2276 100644
              viewportStackSize++;
          }
      }
-@@ -1152,6 +1444,16 @@ namespace RT64 {
+@@ -1067,9 +1364,99 @@ namespace RT64 {
+         Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
+         FramebufferPair &fbPair = workload.fbPairs[workload.currentFramebufferPairIndex()];
+         const Projection::Type projType = getCurrentProjectionType();
+-        if (!fbPair.inProjection(curViewProjIndex, projType)) {
++
++        // Conker: the backdrop's translucent cloud draws go in a projection of their own, so stereo can give
++        // them another depth than the rest of the backdrop (on; CONKER_SKY_SPLIT=off turns it off). They are told apart by the
++        // blender of the other mode, which is set by the time a triangle is drawn: the top half of its low word
++        // (CONKER_SKY_CLOUD_BLEND, in hex, 04D1 by default). The vertices were loaded under the backdrop's
++        // group; the cloud triangles move theirs to a copy of that transform made under the group of the clouds.
++        uint32_t drawViewProjIndex = curViewProjIndex;
++        bool skyFamily = false;
++        {
++            static const bool skySplit = []() {
++                const char *env = std::getenv("CONKER_SKY_SPLIT");
++                return (env == nullptr) || ((std::strcmp(env, "0") != 0) && (std::strcmp(env, "off") != 0));
++            }();
++            if (skySplit && (curViewProjIndex < workload.drawData.viewProjTransformGroups.size())) {
++                constexpr uint32_t skyId = 0x434B0002;
++                constexpr uint32_t skyCloudId = 0x434B0003;
++                static const uint32_t cloudBlend = []() {
++                    const char *env = std::getenv("CONKER_SKY_CLOUD_BLEND");
++                    return (env != nullptr) ? uint32_t(std::strtoul(env, nullptr, 16)) : 0x04D1U;
++                }();
++
++                DrawData &drawData = workload.drawData;
++                const TransformGroup baseGroup = drawData.transformGroups[drawData.viewProjTransformGroups[curViewProjIndex]];
++                // The group the matrix on top of the RSP's stack was loaded under: what the game tagged, which a
++                // projection added for it records (see addCurrentProjection), against the group the draw table has.
++                const uint32_t stackGroupId = extended.projectionGroupStack[projectionMatrixStackSize - 1].matrixId;
++
++                // CONKER_SKY_LOG: every distinct (table group, stack group, blender) of the triangles drawn (the first 64).
++                static const bool splitLog = (std::getenv("CONKER_SKY_LOG") != nullptr);
++                if (splitLog) {
++                    static uint32_t triplesLogged[64][3];
++                    static int tripleCount = 0;
++                    const uint32_t seenBlender = (state->rdp->otherMode.L >> 16) & 0xFFFFU;
++                    bool known = false;
++                    for (int k = 0; k < tripleCount; k++) {
++                        known = known || ((triplesLogged[k][0] == baseGroup.matrixId) && (triplesLogged[k][1] == stackGroupId) && (triplesLogged[k][2] == seenBlender));
++                    }
++
++                    if (!known && (tripleCount < 64)) {
++                        triplesLogged[tripleCount][0] = baseGroup.matrixId;
++                        triplesLogged[tripleCount][1] = stackGroupId;
++                        triplesLogged[tripleCount][2] = seenBlender;
++                        tripleCount++;
++                        std::fprintf(conkerSkyLogStream(), "[RT64] sky split: tri table group %08X stack group %08X blender %04X (clouds are %04X) index %u of %zu\n",
++                            baseGroup.matrixId, stackGroupId, seenBlender, cloudBlend, uint32_t(curViewProjIndex), drawData.viewProjTransformGroups.size());
++                    }
++                }
++
++                if ((baseGroup.matrixId == skyId) || (baseGroup.matrixId == skyCloudId) || (stackGroupId == skyId) || (stackGroupId == skyCloudId)) {
++                    skyFamily = true;
++                    const uint32_t blender = (state->rdp->otherMode.L >> 16) & 0xFFFFU;
++                    if (blender == cloudBlend) {
++                        const bool cached = (skyCloudWorkload == workloadCursor) && (skyCloudBaseIndex == curViewProjIndex) &&
++                            (skyCloudIndex < drawData.viewTransforms.size());
++                        if (!cached) {
++                            const uint32_t base = curViewProjIndex;
++                            if (splitLog) {
++                                std::fprintf(conkerSkyLogStream(), "[RT64] sky split: cloud transform made from index %u\n", base);
++                            }
++
++                            skyCloudIndex = uint32_t(drawData.viewTransforms.size());
++                            skyCloudBaseIndex = base;
++                            skyCloudWorkload = workloadCursor;
++                            drawData.viewTransforms.emplace_back(drawData.viewTransforms[base]);
++                            drawData.projTransforms.emplace_back(drawData.projTransforms[base]);
++                            drawData.viewProjTransforms.emplace_back(drawData.viewProjTransforms[base]);
++                            TransformGroup cloudGroup = baseGroup;
++                            cloudGroup.matrixId = skyCloudId;
++                            drawData.viewProjTransformGroups.emplace_back(uint32_t(drawData.transformGroups.size()));
++                            drawData.transformGroups.emplace_back(cloudGroup);
++                            drawData.rspViewports.emplace_back(drawData.rspViewports[base]);
++                            drawData.viewportOrigins.emplace_back(drawData.viewportOrigins[base]);
++                            drawData.viewportFocusXScales.emplace_back(drawData.viewportFocusXScales[base]);
++                            drawData.viewportFocusYScales.emplace_back(drawData.viewportFocusYScales[base]);
++                            for (uint32_t j = 0; j < 4; j++) {
++                                drawData.viewportClipRatios.emplace_back(drawData.viewportClipRatios[base * 4 + j]);
++                            }
++                        }
++
++                        drawViewProjIndex = skyCloudIndex;
++                    }
++                }
++            }
++        }
++
++        if (!fbPair.inProjection(drawViewProjIndex, projType)) {
+             state->flush();
+-            addCurrentProjection(projType);
++            if (drawViewProjIndex == curViewProjIndex) {
++                addCurrentProjection(projType);
++            }
++            else {
++                projectionIndex = fbPair.changeProjection(drawViewProjIndex, projType);
++            }
+         }
+ 
+         // Check if the texture needs to be updated.
+@@ -1117,6 +1504,12 @@ namespace RT64 {
+             used[a] = used[b] = used[c] = true;
+         }
+ 
++        if (skyFamily) {
++            for (int i = 0; i < 3; i++) {
++                viewProjIndices[globalIndices[i]] = uint16_t(drawViewProjIndex);
++            }
++        }
++
+         // Indicates the vertex has been used in a tri. Whatever routines modify the vertex afterwards must use a new index instead.
+ 
+         for (int i = 0; i < 3; i++) {
+@@ -1152,6 +1545,16 @@ namespace RT64 {
  
              const interop::RSPViewport &viewport = viewportStack[viewportStackSize - 1];
              const FixedRect viewportClipRect = viewport.rect(clipRatios.data());
@@ -3486,7 +3645,7 @@ index 1da2550..19b2276 100644
              drawRect = viewportClipRect.intersection(scissorRect.intersection(drawRect));
              if (!drawRect.isNull()) {
                  fbPair.drawColorRect.merge(drawRect);
-@@ -1282,6 +1584,8 @@ namespace RT64 {
+@@ -1282,6 +1685,8 @@ namespace RT64 {
          extended.viewProjMatrixIdStackSize = 1;
          extended.viewProjMatrixIdStackChanged = false;
          extended.curViewProjMatrixIdGroupIndex = 0;
@@ -3496,10 +3655,22 @@ index 1da2550..19b2276 100644
          extended.projMatrix = hlslpp::float4x4::identity();
          extended.viewProjMatrix = hlslpp::float4x4::identity();
 diff --git a/src/hle/rt64_rsp.h b/src/hle/rt64_rsp.h
-index 61bb3b1..41f0647 100644
+index 61bb3b1..1adff33 100644
 --- a/src/hle/rt64_rsp.h
 +++ b/src/hle/rt64_rsp.h
-@@ -162,6 +162,28 @@ namespace RT64 {
+@@ -142,6 +142,11 @@ namespace RT64 {
+         std::array<uint32_t, RSP_EXTENDED_STACK_SIZE> projectionMatrixPhysicalAddressStack;
+         int projectionMatrixStackSize;
+         uint16_t curViewProjIndex;
++        // Conker: the transform made for the backdrop's cloud draws out of the one at skyCloudBaseIndex
++        // (see drawIndexedTri), and the workload it was made in.
++        uint32_t skyCloudBaseIndex;
++        uint32_t skyCloudIndex;
++        int skyCloudWorkload;
+         uint16_t curTransformIndex;
+         uint16_t curFogIndex;
+         uint16_t curLightIndex;
+@@ -162,6 +167,28 @@ namespace RT64 {
          std::bitset<RSP_MAX_VERTICES> used;
          std::array<Light, RSP_MAX_LIGHTS + 1> lights;
          int lightCount;
@@ -3528,7 +3699,7 @@ index 61bb3b1..41f0647 100644
          uint32_t vertexFogIndex;
          uint32_t vertexLightIndex;
          uint32_t vertexLightCount;
-@@ -205,6 +227,9 @@ namespace RT64 {
+@@ -205,6 +232,9 @@ namespace RT64 {
              } global;
  
              std::array<uint16_t, RSP_EXTENDED_STACK_SIZE> viewportOriginStack;
@@ -3538,7 +3709,7 @@ index 61bb3b1..41f0647 100644
  
              DrawExtendedType drawExtendedType;
              DrawExtendedData drawExtendedData;
-@@ -216,6 +241,10 @@ namespace RT64 {
+@@ -216,6 +246,10 @@ namespace RT64 {
              int viewProjMatrixIdStackSize;
              bool viewProjMatrixIdStackChanged;
              int curViewProjMatrixIdGroupIndex;
@@ -3549,7 +3720,7 @@ index 61bb3b1..41f0647 100644
              hlslpp::float4x4 viewMatrix;
              hlslpp::float4x4 projMatrix;
              hlslpp::float4x4 viewProjMatrix;
-@@ -254,6 +283,11 @@ namespace RT64 {
+@@ -254,6 +288,11 @@ namespace RT64 {
          void setVertex(uint32_t address, uint32_t vtxCount, uint32_t dstIndex);
          void setVertexPD(uint32_t address, uint32_t vtxCount, uint32_t dstIndex);
          void setVertexEXV1(uint32_t address, uint32_t vtxCount, uint32_t dstIndex);
@@ -4969,7 +5140,7 @@ index 69a82ac..31f6122 100644
              builder.end();
  
 diff --git a/src/render/rt64_framebuffer_renderer.cpp b/src/render/rt64_framebuffer_renderer.cpp
-index 9fae0d4..9c471a3 100644
+index 9fae0d4..2a5bc98 100644
 --- a/src/render/rt64_framebuffer_renderer.cpp
 +++ b/src/render/rt64_framebuffer_renderer.cpp
 @@ -4,9 +4,16 @@
@@ -5689,17 +5860,21 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..d3cb855 100644
+index e842dcc..75e14f8 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
-@@ -4,17 +4,63 @@
+@@ -4,17 +4,134 @@
  
  #include "rt64_projection_processor.h"
  
++#include <algorithm>
 +#include <cmath>
 +#include <cstdio>
 +#include <cstdlib>
++#include <string>
++#include <vector>
 +
++#include "common/rt64_conker_sky_log.h"
 +#include "common/rt64_fblog.h"
  #include "common/rt64_math.h"
 +#include "common/rt64_perflog.h"
@@ -5712,6 +5887,73 @@ index e842dcc..d3cb855 100644
 +    // untagged perspective projections stay mono); frames with no tag at all fall back
 +    // to shifting every perspective projection, as the port did before the tagging.
 +    constexpr uint32_t conkerStereoWorldMatrixId = 0x434B0001; // "CK" + version 1
++    // The backdrop (sky and distant scenery): drawn as cells close to the camera, but meant to
++    // be at infinity. It gets the separation shear only, not the eye offset that puts the
++    // convergence plane on the screen, so it sits behind the screen at the far field's
++    // disparity instead of in front of it. A fraction of the eye offset is kept (0 puts it all
++    // on one plane, which reads as a flat card; 1 is the world's, in front), so the sky's own
++    // depth survives. CONKER_SKY_EYE_OFFSET overrides the default.
++    constexpr uint32_t conkerStereoSkyMatrixId = 0x434B0002;
++    // The backdrop's translucent cloud draws, when CONKER_SKY_SPLIT puts them in a group of their own.
++    constexpr uint32_t conkerStereoSkyCloudMatrixId = 0x434B0003;
++    constexpr float conkerSkyEyeOffsetDefault = 0.0f;
++    // How much of the separation shear the sky gets (1 is the far field's disparity, behind the
++    // screen; 0 is on the screen plane). CONKER_SKY_SHEAR overrides the default.
++    // The backdrop's layers (sky, clouds), in the order the game draws them in a scene, can have a
++    // shear each: CONKER_SKY_SHEARS=a,b,c (the last one goes on for any further layers). Without it
++    // every layer gets CONKER_SKY_SHEAR.
++    static float conkerSkyShearFor(int layer);
++    static float conkerSkyShear() {
++        static const float value = []() {
++            const char *env = std::getenv("CONKER_SKY_SHEAR");
++            return (env != nullptr) ? std::clamp(float(std::atof(env)), -50.0f, 50.0f) : -1.0f;
++        }();
++        return value;
++    }
++    static float conkerSkyShearFor(int layer) {
++        static const std::vector<float> shears = []() {
++            std::vector<float> list;
++            const char *env = std::getenv("CONKER_SKY_SHEARS");
++            if (env != nullptr) {
++                std::string text(env);
++                size_t start = 0;
++                while (start <= text.size()) {
++                    const size_t comma = text.find(',', start);
++                    const std::string item = text.substr(start, (comma == std::string::npos) ? std::string::npos : (comma - start));
++                    if (!item.empty()) {
++                        list.push_back(std::clamp(float(std::atof(item.c_str())), -50.0f, 50.0f));
++                    }
++
++                    if (comma == std::string::npos) {
++                        break;
++                    }
++
++                    start = comma + 1;
++                }
++            }
++
++            return list;
++        }();
++
++        if (shears.empty()) {
++            // Without CONKER_SKY_SHEARS: CONKER_SKY_SHEAR for every layer if it is set, else the defaults, the
++            // backdrop at -1 and the clouds a little further, at -1.5.
++            if (std::getenv("CONKER_SKY_SHEAR") != nullptr) {
++                return conkerSkyShear();
++            }
++
++            return (layer >= 1) ? -1.5f : -1.0f;
++        }
++
++        return shears[std::min<size_t>(size_t(std::max(layer, 0)), shears.size() - 1)];
++    }
++    static float conkerSkyEyeOffset() {
++        static const float value = []() {
++            const char *env = std::getenv("CONKER_SKY_EYE_OFFSET");
++            return (env != nullptr) ? std::clamp(float(std::atof(env)), 0.0f, 1.0f) : conkerSkyEyeOffsetDefault;
++        }();
++        return value;
++    }
 +
      inline void adjustProjectionMatrix(interop::float4x4 &matrix, const float aspectRatioScale) {
          matrix[0][0] *= aspectRatioScale;
@@ -5757,7 +5999,7 @@ index e842dcc..d3cb855 100644
      // ProjectionProcessor
  
      ProjectionProcessor::ProjectionProcessor() { }
-@@ -41,16 +87,73 @@ namespace RT64 {
+@@ -41,16 +158,73 @@ namespace RT64 {
              drawData.prevViewProjTransforms = drawData.viewProjTransforms;
          }
  
@@ -5774,10 +6016,9 @@ index e842dcc..d3cb855 100644
          for (size_t s = 0; s < p.curFrame->orthographicScenes.size(); s++) {
 -            processScene(p, p.curFrame->orthographicScenes[s], s);
 +            processScene(p, p.curFrame->orthographicScenes[s], s, frameTagged);
-         }
-     }
- 
--    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
++        }
++    }
++
 +    bool ProjectionProcessor::frameHasStereoWorldProjection(const ProcessParams &p) {
 +        if (!p.stereoEnabled) {
 +            return false;
@@ -5796,7 +6037,7 @@ index e842dcc..d3cb855 100644
 +                    }
 +                }
 +            }
-+        }
+         }
 +
 +        return false;
 +    }
@@ -5828,13 +6069,14 @@ index e842dcc..d3cb855 100644
 +        }
 +
 +        return (bestArea >= 0.0f);
-+    }
-+
+     }
+ 
+-    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
 +    void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex, bool frameHasStereoWorldProjection) {
          for (size_t i = 0; i < scene.projections.size(); i++) {
              const GameIndices::Projection &sceneProj = scene.projections[i];
              Workload &workload = p.workloadQueue->workloads[sceneProj.workloadIndex];
-@@ -83,6 +186,9 @@ namespace RT64 {
+@@ -83,6 +257,9 @@ namespace RT64 {
              const uint32_t curProjGroupIndex = workload.drawData.viewProjTransformGroups[proj.transformsIndex];
              const TransformGroup &curProjGroup = workload.drawData.transformGroups[curProjGroupIndex];
              bool adjustAspectRatio = (curProjGroup.aspectMode == G_EX_ASPECT_ADJUST);
@@ -5844,7 +6086,7 @@ index e842dcc..d3cb855 100644
              if (curProjGroup.aspectMode == G_EX_ASPECT_AUTO) {
                  FixedRect intersectionRect = proj.scissorRect;
                  if (proj.usesViewport()) {
-@@ -92,13 +198,43 @@ namespace RT64 {
+@@ -92,13 +269,43 @@ namespace RT64 {
                  }
  
                  if (!intersectionRect.isEmpty()) {
@@ -5889,7 +6131,7 @@ index e842dcc..d3cb855 100644
              interop::float4x4 &viewMatrix = drawData.modViewTransforms[proj.transformsIndex];
              interop::float4x4 &projMatrix = drawData.modProjTransforms[proj.transformsIndex];
              interop::float4x4 &viewProjMatrix = drawData.modViewProjTransforms[proj.transformsIndex];
-@@ -112,17 +248,63 @@ namespace RT64 {
+@@ -112,17 +319,98 @@ namespace RT64 {
                  projMatrix = workload.debuggerCamera.projMatrix;
              }
  
@@ -5931,7 +6173,42 @@ index e842dcc..d3cb855 100644
 +
 +            // Conker: a camera cut shows the new shot on every in-between frame, not a blend
 +            // of the two shots' cameras.
-+            const bool cameraCut = p.stereoCameraCut && (curProjGroup.matrixId == conkerStereoWorldMatrixId);
++            const bool conkerSkyProjection = (curProjGroup.matrixId == conkerStereoSkyMatrixId) || (curProjGroup.matrixId == conkerStereoSkyCloudMatrixId);
++            // The backdrop's layers: 0 is all of it but the clouds, 1 is the clouds (when split).
++            const int conkerSkyLayer = (curProjGroup.matrixId == conkerStereoSkyCloudMatrixId) ? 1 : 0;
++            // CONKER_SKY_LOG: the backdrop's projections as the renderer sees them (the first few
++            // of them), and a sample of the other projections' ids and types.
++            {
++                static const bool skyLog = std::getenv("CONKER_SKY_LOG") != nullptr;
++                static int skyLogCount = 0;
++                static int otherLogCount = 0;
++                // The backdrop's draws in the order they are made (the first few frames, left eye): to see
++                // where one layer ends and the next begins.
++                static int skyCallLogFrames = 0;
++                if (skyLog && p.stereoEnabled && conkerSkyProjection && (p.stereoEye == 0) && (skyCallLogFrames < 3)) {
++                    skyCallLogFrames++;
++                    std::fprintf(conkerSkyLogStream(), "[RT64] sky calls: %zu draws\n", proj.gameCalls.size());
++                    for (size_t c = 0; c < proj.gameCalls.size(); c++) {
++                        const DrawCall &d = proj.gameCalls[c].callDesc;
++                        std::fprintf(conkerSkyLogStream(), "[RT64] sky call %zu: tris %u cc %08X/%08X om %08X/%08X geo %08X tile %u tex %d\n",
++                            c, d.triangleCount, unsigned(d.colorCombiner.L), unsigned(d.colorCombiner.H),
++                            unsigned(d.otherMode.L), unsigned(d.otherMode.H), d.geometryMode, d.tileIndex, int(d.textureOn));
++                    }
++                }
++
++                if (skyLog && p.stereoEnabled && conkerSkyProjection && (skyLogCount < 80)) {
++                    std::fprintf(conkerSkyLogStream(), "[RT64] sky log: SKY scene %zu layer %d type %d eye %d offset %.2f shear %.2f m00 %.3f m11 %.3f m22 %.3f m32 %.3f m23 %.3f m33 %.3f scissor %.0f\n",
++                        sceneIndex, conkerSkyLayer, int(proj.type), p.stereoEye, double(conkerSkyEyeOffset()), double(conkerSkyShearFor(conkerSkyLayer)),
++                        double(projMatrix[0][0]), double(projMatrix[1][1]), double(projMatrix[2][2]), double(projMatrix[3][2]), double(projMatrix[2][3]), double(projMatrix[3][3]),
++                        double(proj.scissorRect.width(true, true)) * double(proj.scissorRect.height(true, true)));
++                    skyLogCount++;
++                }
++                else if (skyLog && p.stereoEnabled && !conkerSkyProjection && ((otherLogCount++ % 300) == 0) && (otherLogCount < 6000)) {
++                    std::fprintf(conkerSkyLogStream(), "[RT64] sky log: other proj id %08X type %d eye %d\n",
++                        curProjGroup.matrixId, int(proj.type), p.stereoEye);
++                }
++            }
++            const bool cameraCut = p.stereoCameraCut && ((curProjGroup.matrixId == conkerStereoWorldMatrixId) || conkerSkyProjection);
 +            if ((prevProjMatrix != nullptr) && (prevViewMatrix != nullptr) && (rigidBody != nullptr) && !cameraCut) {
                  const interop::float4x4 curViewTransform = viewMatrix;
                  const interop::float4x4 curProjTransform = projMatrix;
@@ -5958,7 +6235,7 @@ index e842dcc..d3cb855 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +322,134 @@ namespace RT64 {
+@@ -140,10 +428,162 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
@@ -5981,8 +6258,8 @@ index e842dcc..d3cb855 100644
 +            // projections only those get the shift; frames without a tag (for example
 +            // before the host hook runs) fall back to every perspective projection.
 +            const bool stereoProjection = p.stereoEnabled && (proj.type == Projection::Type::Perspective) &&
-+                ((curProjGroup.matrixId == conkerStereoWorldMatrixId) || !frameHasStereoWorldProjection);
-+            if (stereoProjection) {
++                ((curProjGroup.matrixId == conkerStereoWorldMatrixId) || conkerSkyProjection || !frameHasStereoWorldProjection);
++            if (stereoProjection && !conkerSkyProjection) {
 +                // The z row of the world camera's projection, for auto-convergence's
 +                // depth inversion (it is the same for both eyes; the shear and the eye
 +                // offset below leave it untouched), plus its viewport z mapping.
@@ -6027,8 +6304,26 @@ index e842dcc..d3cb855 100644
 +                // the convergence distance, and what remains farther out is uncrossed
 +                // (the opposite sign left the whole world pushed forward, whatever the
 +                // convergence, because the constant never cancels).
-+                projMatrix[2][0] -= eyeSign * p.stereoSeparation;
-+                prevProjTransform[2][0] -= eyeSign * p.stereoSeparation;
++                if (conkerSkyProjection) {
++                    // The backdrop's layers (sky, clouds) are built with projections of their own, and the
++                    // z->x shear below assumes w is exactly z, which leaves layers at different depths. Shift
++                    // clip x by a multiple of clip w instead (every column's w term goes into x), a constant
++                    // screen shift whatever the projection is, with the sign the world's shear has.
++                    const auto shearByW = [&](interop::float4x4 &matrix) {
++                        const float wSign = (float(matrix[2][3]) < 0.0f) ? -1.0f : 1.0f;
++                        const float shift = -eyeSign * p.stereoSeparation * conkerSkyShearFor(conkerSkyLayer) * wSign;
++                        for (int r = 0; r < 4; r++) {
++                            matrix[r][0] = float(matrix[r][0]) + shift * float(matrix[r][3]);
++                        }
++                    };
++
++                    shearByW(projMatrix);
++                    shearByW(prevProjTransform);
++                }
++                else {
++                    projMatrix[2][0] -= eyeSign * p.stereoSeparation;
++                    prevProjTransform[2][0] -= eyeSign * p.stereoSeparation;
++                }
 +
 +                // The eye offset that puts the convergence plane on the screen is derived
 +                // from the live horizontal half-FoV: the projection's x scale is P00 =
@@ -6036,7 +6331,7 @@ index e842dcc..d3cb855 100644
 +                // the shear above leaves it untouched.
 +                const float tanHalfH = (std::abs(projMatrix[0][0]) > 1e-8f) ? (1.0f / projMatrix[0][0]) : 0.0f;
 +                if ((tanHalfH != 0.0f) && (p.stereoConvergence > 0.0f)) {
-+                    const float eyeBaseline = p.stereoSeparation * tanHalfH * p.stereoConvergence;
++                    const float eyeBaseline = p.stereoSeparation * tanHalfH * p.stereoConvergence * (conkerSkyProjection ? conkerSkyEyeOffset() : 1.0f);
 +                    interop::float4x4 viewTranslation = interop::float4x4::identity();
 +                    // hlslpp follows HLSL's row-vector convention (clip = pos * view * proj),
 +                    // so the view-space translation applies after the view, on the right;
@@ -6059,6 +6354,16 @@ index e842dcc..d3cb855 100644
 +
 +                    prevViewTransform = hlslpp::mul(prevViewTransform, viewTranslation);
 +                }
++            }
++
++            // The backdrop drawn with a flat (orthographic) projection is a painted picture: left
++            // alone it sits on the screen plane, in front of the distant world. Shift it to the far
++            // field's disparity, as the perspective shear does (an orthographic w is constant, so
++            // the shear's z term becomes a plain shift).
++            if (p.stereoEnabled && conkerSkyProjection && (proj.type == Projection::Type::Orthographic) && (p.stereoSeparation > 0.0f)) {
++                const float eyeSign = (p.stereoEye == 0) ? -1.0f : 1.0f;
++                projMatrix[3][0] -= eyeSign * p.stereoSeparation * projMatrix[3][3];
++                prevProjTransform[3][0] -= eyeSign * p.stereoSeparation * prevProjTransform[3][3];
 +            }
 +
              viewProjMatrix = hlslpp::mul(viewMatrix, projMatrix);

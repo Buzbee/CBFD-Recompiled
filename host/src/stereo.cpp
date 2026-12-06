@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 #include <SDL.h>
 
@@ -55,6 +56,9 @@ namespace {
     // depth (the auto-convergence loop's) instead of their own.
     constexpr uint32_t g_ex_setstereoscripted_v1 = 0x000036; // 0x34 and 0x35 are the blur and grey framebuffer (widescreen.cpp, cutscene_aspect.cpp)
     constexpr uint32_t conker_stereo_world_id = 0x434B0001;
+    // The backdrop's (sky and distant scenery): RT64 gives it the separation shear only,
+    // so it sits at infinity, behind the screen (conkerStereoSkyMatrixId in tools/rt64).
+    constexpr uint32_t conker_stereo_sky_id = 0x434B0002;
     // The camera being played (D_800DBFF0).
     constexpr uint32_t current_play_camera = 0x800DBFF0;
 
@@ -228,6 +232,51 @@ extern "C" void conker_shadow_image_begin(uint8_t* rdram, recomp_context* ctx) {
 
 // At its return: $v0 is the end of what it wrote.
 extern "C" void conker_shadow_image_end(uint8_t* rdram, recomp_context* ctx) {
+    gpr dl = ctx->r2;
+    put_projection_pop(rdram, dl);
+    ctx->r2 = dl;
+}
+
+// func_15111AF4 draws the backdrop (sky and distant scenery) as a ring of cells near the
+// camera, with projection matrices of its own. Left tagged as the world's, the eye offset
+// that puts the convergence plane on the screen pushed it in front of the world. Run it
+// under a group of its own so RT64 leaves it at infinity. CONKER_SKY_INFINITY=off turns
+// this off (the backdrop is then shifted as before). CONKER_SKY_EYE_OFFSET (0 to 1,
+// default 0) is how much of the eye offset it keeps: 0 is one flat plane at infinity,
+// 1 the world's (in front).
+static bool sky_at_infinity() {
+    static const bool enabled = []() {
+        const char* value = SDL_getenv("CONKER_SKY_INFINITY");
+        return (value == nullptr) || ((std::strcmp(value, "off") != 0) && (std::strcmp(value, "0") != 0));
+    }();
+    return enabled;
+}
+
+// After the function's first instruction (its stack frame): $a0 is the display list.
+// The group is pushed whenever the pop below will run, so the setting is read once.
+extern "C" void conker_stereo_sky_begin(uint8_t* rdram, recomp_context* ctx) {
+    if (!sky_at_infinity()) {
+        return;
+    }
+
+    // CONKER_SKY_LOG: whether, and how often, the backdrop routine runs in this level.
+    static const bool skyLog = SDL_getenv("CONKER_SKY_LOG") != nullptr;
+    static int skyLogCount = 0;
+    if (skyLog && ((skyLogCount++ % 120) == 0)) {
+        std::fprintf(stderr, "[host] sky routine ran (call %d)\n", skyLogCount);
+    }
+
+    gpr dl = ctx->r4;
+    put_projection_group(rdram, dl, conker_stereo_sky_id, true, camera_interpolation_params);
+    ctx->r4 = dl;
+}
+
+// At its only return (jr $ra): $v0 is the end of what it wrote.
+extern "C" void conker_stereo_sky_end(uint8_t* rdram, recomp_context* ctx) {
+    if (!sky_at_infinity()) {
+        return;
+    }
+
     gpr dl = ctx->r2;
     put_projection_pop(rdram, dl);
     ctx->r2 = dl;

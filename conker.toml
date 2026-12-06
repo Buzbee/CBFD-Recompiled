@@ -471,6 +471,19 @@ func = "func_15000AD0"
 before_vram = 0x15000B80
 text = "{ extern void conker_widen_backdrop_buffers(uint8_t*, recomp_context*); conker_widen_backdrop_buffers(rdram, ctx); }"
 
+# Stereoscopy: the backdrop (sky and distant scenery, func_15111AF4) runs under a matrix
+# group of its own, so RT64 puts it at infinity (host/src/stereo.cpp). After its first
+# instruction, before it reads $a0; and at its only jr $ra, after $v0 is set.
+[[patches.hook]]
+func = "func_15111AF4"
+before_vram = 0x15111AF8
+text = "{ extern void conker_stereo_sky_begin(uint8_t*, recomp_context*); conker_stereo_sky_begin(rdram, ctx); }"
+
+[[patches.hook]]
+func = "func_15111AF4"
+before_vram = 0x15112518
+text = "{ extern void conker_stereo_sky_end(uint8_t*, recomp_context*); conker_stereo_sky_end(rdram, ctx); }"
+
 # Widescreen: the backdrop is drawn in sectors, only those near where the camera looks,
 # with room for the 4:3 view. Let in all the window's view can reach, looking up or down
 # too (host/src/widescreen.cpp).
