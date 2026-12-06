@@ -684,7 +684,7 @@ diff --git a/src/common/rt64_user_configuration.cpp b/src/common/rt64_user_confi
 index cc35442..e97501e 100644
 --- a/src/common/rt64_user_configuration.cpp
 +++ b/src/common/rt64_user_configuration.cpp
-@@ -4,11 +4,73 @@
+@@ -4,11 +4,82 @@
  
  #include "rt64_user_configuration.h"
  
@@ -729,6 +729,15 @@ index cc35442..e97501e 100644
 +            else if ((std::strcmp(mode, "interlaced_reversed") == 0) || (std::strcmp(mode, "interlacedrev") == 0)) {
 +                cfg.stereoMode = UserConfiguration::StereoMode::InterlacedReversed;
 +            }
++            else if ((std::strcmp(mode, "colint") == 0) || (std::strcmp(mode, "columninterlaced") == 0)) {
++                cfg.stereoMode = UserConfiguration::StereoMode::ColumnInterlaced;
++            }
++            else if ((std::strcmp(mode, "checker") == 0) || (std::strcmp(mode, "checkerboard") == 0)) {
++                cfg.stereoMode = UserConfiguration::StereoMode::Checkerboard;
++            }
++            else if (std::strcmp(mode, "anaglyph") == 0) {
++                cfg.stereoMode = UserConfiguration::StereoMode::Anaglyph;
++            }
 +            else if ((std::strcmp(mode, "tab") == 0) || (std::strcmp(mode, "topbottom") == 0) || (std::strcmp(mode, "overunder") == 0)) {
 +                cfg.stereoMode = UserConfiguration::StereoMode::TopAndBottom;
 +            }
@@ -736,7 +745,7 @@ index cc35442..e97501e 100644
 +                cfg.stereoMode = UserConfiguration::StereoMode::LeiaSR;
 +            }
 +            else {
-+                std::fprintf(stderr, "[RT64] Unknown stereo mode '%s': expected off, sbs, sbsfull, xview, interlaced, interlaced_reversed, tab or leiasr.\n", mode);
++                std::fprintf(stderr, "[RT64] Unknown stereo mode '%s': expected off, sbs, sbsfull, xview, interlaced, interlaced_reversed, colint, checker, anaglyph, tab or leiasr.\n", mode);
 +            }
 +
 +            const char *separation = environment_variable("STEREO_SEPARATION");
@@ -758,7 +767,7 @@ index cc35442..e97501e 100644
      void to_json(json &j, const UserConfiguration &cfg) {
          j["graphicsAPI"] = cfg.graphicsAPI;
          j["resolution"] = cfg.resolution;
-@@ -29,6 +91,12 @@ namespace RT64 {
+@@ -29,6 +91,15 @@ namespace RT64 {
          j["hardwareResolve"] = cfg.hardwareResolve;
          j["idleWorkActive"] = cfg.idleWorkActive;
          j["developerMode"] = cfg.developerMode;
@@ -768,10 +777,13 @@ index cc35442..e97501e 100644
 +        j["stereoGamma"] = cfg.stereoGamma;
 +        j["stereoHudDepth"] = cfg.stereoHudDepth;
 +        j["stereoAutoConvergence"] = cfg.stereoAutoConvergence;
++        j["stereoComfortTarget"] = cfg.stereoComfortTarget;
++        j["stereoGhostContrast"] = cfg.stereoGhostContrast;
++        j["stereoGhostBlackFloor"] = cfg.stereoGhostBlackFloor;
      }
  
      void from_json(const json &j, UserConfiguration &cfg) {
-@@ -52,6 +120,12 @@ namespace RT64 {
+@@ -52,6 +120,15 @@ namespace RT64 {
          cfg.hardwareResolve = j.value("hardwareResolve", defaultCfg.hardwareResolve);
          cfg.idleWorkActive = j.value("idleWorkActive", defaultCfg.idleWorkActive);
          cfg.developerMode = j.value("developerMode", defaultCfg.developerMode);
@@ -781,10 +793,13 @@ index cc35442..e97501e 100644
 +        cfg.stereoGamma = j.value("stereoGamma", defaultCfg.stereoGamma);
 +        cfg.stereoHudDepth = j.value("stereoHudDepth", defaultCfg.stereoHudDepth);
 +        cfg.stereoAutoConvergence = j.value("stereoAutoConvergence", defaultCfg.stereoAutoConvergence);
++        cfg.stereoComfortTarget = j.value("stereoComfortTarget", defaultCfg.stereoComfortTarget);
++        cfg.stereoGhostContrast = j.value("stereoGhostContrast", defaultCfg.stereoGhostContrast);
++        cfg.stereoGhostBlackFloor = j.value("stereoGhostBlackFloor", defaultCfg.stereoGhostBlackFloor);
      }
  
      template <typename T>
-@@ -83,6 +157,21 @@ namespace RT64 {
+@@ -83,6 +157,24 @@ namespace RT64 {
          hardwareResolve = HardwareResolve::Automatic;
          idleWorkActive = true;
          developerMode = false;
@@ -796,6 +811,9 @@ index cc35442..e97501e 100644
 +        // Off by default: it is a comfort aid, and on a calibrated 3D setup it fights
 +        // the user's own convergence (it keeps pulling it closer as scenes change).
 +        stereoAutoConvergence = false;
++        stereoComfortTarget = 20.0;
++        stereoGhostContrast = 100.0;
++        stereoGhostBlackFloor = 0.0;
 +        // The environment overrides are applied here as well as in validate(): a first run
 +        // with no configuration file never calls validate().
 +        apply_stereo_environment(*this);
@@ -806,7 +824,7 @@ index cc35442..e97501e 100644
      }
  
      void UserConfiguration::validate() {
-@@ -97,11 +186,17 @@ namespace RT64 {
+@@ -97,11 +186,20 @@ namespace RT64 {
          clampEnum<RefreshRate>(refreshRate);
          clampEnum<InternalColorFormat>(internalColorFormat);
          clampEnum<HardwareResolve>(hardwareResolve);
@@ -820,6 +838,9 @@ index cc35442..e97501e 100644
 +        stereoConvergence = std::clamp<double>(stereoConvergence, 0.1, 1000000.0);
 +        stereoGamma = std::clamp<double>(stereoGamma, 1.0, 2.0);
 +        stereoHudDepth = std::clamp<double>(stereoHudDepth, -100.0, 100.0);
++        stereoComfortTarget = std::clamp<double>(stereoComfortTarget, -20.0, 30.0);
++        stereoGhostContrast = std::clamp<double>(stereoGhostContrast, 50.0, 100.0);
++        stereoGhostBlackFloor = std::clamp<double>(stereoGhostBlackFloor, 0.0, 20.0);
 +        apply_stereo_environment(*this);
  
          if (!isGraphicsAPISupported(graphicsAPI)) {
@@ -828,7 +849,7 @@ diff --git a/src/common/rt64_user_configuration.h b/src/common/rt64_user_configu
 index 4857f22..ef6cde5 100644
 --- a/src/common/rt64_user_configuration.h
 +++ b/src/common/rt64_user_configuration.h
-@@ -83,6 +83,27 @@ namespace RT64 {
+@@ -83,6 +83,32 @@ namespace RT64 {
              OptionCount
          };
  
@@ -850,13 +871,18 @@ index 4857f22..ef6cde5 100644
 +            // window and fills its half as it is (a 3840 x 1080 window gives two 16:9
 +            // eyes), the layout of LeiaSR's woven pair, for 32:9 displays and VR viewers.
 +            SideBySideFull,
++            // Conker: one eye per column, per pixel cell (checkerboard), and red/cyan anaglyph.
++            // They take the interlaced modes' route: one draw that picks the eye in the shader.
++            ColumnInterlaced,
++            Checkerboard,
++            Anaglyph,
 +            OptionCount
 +        };
 +
          GraphicsAPI graphicsAPI;
          Resolution resolution;
          DisplayBuffering displayBuffering;
-@@ -103,8 +124,32 @@ namespace RT64 {
+@@ -103,8 +124,39 @@ namespace RT64 {
          bool idleWorkActive;
          bool developerMode;
  
@@ -875,6 +901,13 @@ index 4857f22..ef6cde5 100644
 +        // in^(1/stereoGamma), which brightens midtones and shadows while black stays black
 +        // and white stays white, so nothing clips.
 +        double stereoGamma;
++        // Conker: how far the nearest thing on screen may pop out before auto convergence pulls the
++        // screen plane in, in tenths of a percent of the screen width (-20..30).
++        double stereoComfortTarget;
++        // Conker: ghost reduction, applied to the stereo modes' output: the contrast in percent
++        // (50..100, 100 is off) and the black floor in percent (0..20, 0 is off).
++        double stereoGhostContrast;
++        double stereoGhostBlackFloor;
 +        // Conker: the HUD's depth in the stereo modes, as a percentage of the separation
 +        // (-100..100): 0 keeps the 2D layer on the screen plane, positive values bring it
 +        // out toward the viewer, negative values push it into the screen.
@@ -889,7 +922,7 @@ index 4857f22..ef6cde5 100644
          uint32_t msaaSampleCount() const;
          static uint32_t msaaSampleCount(Antialiasing antialiasing);
          static bool isGraphicsAPISupported(GraphicsAPI graphicsAPI);
-@@ -170,6 +215,17 @@ namespace RT64 {
+@@ -170,6 +215,20 @@ namespace RT64 {
          { UserConfiguration::HardwareResolve::Automatic, "Automatic" }
      });
  
@@ -900,6 +933,9 @@ index 4857f22..ef6cde5 100644
 +        { UserConfiguration::StereoMode::Interlaced, "Interlaced" },
 +        { UserConfiguration::StereoMode::InterlacedReversed, "InterlacedReversed" },
 +        { UserConfiguration::StereoMode::TopAndBottom, "TopAndBottom" },
++        { UserConfiguration::StereoMode::ColumnInterlaced, "ColumnInterlaced" },
++        { UserConfiguration::StereoMode::Checkerboard, "Checkerboard" },
++        { UserConfiguration::StereoMode::Anaglyph, "Anaglyph" },
 +        { UserConfiguration::StereoMode::LeiaSR, "LeiaSR" },
 +        { UserConfiguration::StereoMode::SideBySideFull, "SideBySideFull" }
 +    });
@@ -1943,21 +1979,25 @@ index 7de5b69..75d8b52 100644
      }
  
      void PresentQueue::reset() {
-@@ -101,6 +135,8 @@ namespace RT64 {
+@@ -101,6 +135,10 @@ namespace RT64 {
          bool removeBlackBorders;
          UserConfiguration::RefreshRate refreshRate;
          UserConfiguration::Filtering filtering;
 +        UserConfiguration::StereoMode stereoMode;
 +        float stereoGamma;
++        float stereoGhostContrast;
++        float stereoGhostBlackFloor;
          uint32_t viOriginalRate;
          uint32_t targetRate;
          {
-@@ -110,14 +146,23 @@ namespace RT64 {
+@@ -110,14 +146,25 @@ namespace RT64 {
              removeBlackBorders = ext.sharedResources->enhancementConfig.presentation.removeBlackBorders;
              refreshRate = ext.sharedResources->userConfig.refreshRate;
              filtering = ext.sharedResources->userConfig.filtering;
 +            stereoMode = ext.sharedResources->userConfig.stereoMode;
 +            stereoGamma = float(ext.sharedResources->userConfig.stereoGamma);
++            stereoGhostContrast = float(ext.sharedResources->userConfig.stereoGhostContrast / 100.0);
++            stereoGhostBlackFloor = float(ext.sharedResources->userConfig.stereoGhostBlackFloor / 100.0);
              viOriginalRate = ext.sharedResources->viOriginalRate;
              targetRate = ext.sharedResources->targetRate;
          }
@@ -2039,7 +2079,7 @@ index 7de5b69..75d8b52 100644
              }
  
              if (presentFrame && swapChainValid) {
-@@ -339,18 +419,94 @@ namespace RT64 {
+@@ -339,18 +419,97 @@ namespace RT64 {
                          renderParams.textureWidth = colorTarget->width;
                          renderParams.textureHeight = colorTarget->height;
                      }
@@ -2070,12 +2110,15 @@ index 7de5b69..75d8b52 100644
 +                            renderParams.targetHeight = ext.swapChain->getHeight();
 +                        }
 +                        renderParams.outputGamma = stereoGamma;
++                        renderParams.ghostContrast = stereoGhostContrast;
++                        renderParams.ghostBlackFloor = stereoGhostBlackFloor;
 +
 +                        // Conker: the interlaced modes pick each eye's rows by screen row.
 +#if defined(_WIN32)
 +                        POINT clientOrigin = { 0, 0 };
 +                        if (ClientToScreen(static_cast<HWND>(ext.appWindow->windowHandle), &clientOrigin)) {
 +                            renderParams.stereoRowParity = int32_t(clientOrigin.y & 1);
++                            renderParams.stereoColumnParity = int32_t(clientOrigin.x & 1);
 +                        }
 +#endif
 +                    }
@@ -4192,7 +4235,7 @@ index 5a331aa..98f10c1 100644
                  workloadConfig.aspectRatioTarget = std::max(derivedRatioTarget, workloadConfig.aspectRatioSource);
              }
              else {
-@@ -212,6 +227,21 @@ namespace RT64 {
+@@ -212,6 +227,27 @@ namespace RT64 {
          workloadConfig.downsampleMultiplier = ext.sharedResources->userConfig.downsampleMultiplier;
          ext.sharedResources->resolutionScale = workloadConfig.resolutionScale;
  
@@ -4206,8 +4249,14 @@ index 5a331aa..98f10c1 100644
 +
 +        // Conker: auto-convergence. The manual slider stays the ceiling; auto only ever
 +        // pulls closer, fitted per scene (see the scene changes in the render loop).
++        // The comfort target (tenths of a percent of the screen width) over the separation (a
++        // fraction of it) is the budget as a fraction of the separation.
++        const double comfortSeparation = ext.sharedResources->userConfig.stereoSeparation;
++        const float comfortFraction = (comfortSeparation > 0.0) ?
++            float(ext.sharedResources->userConfig.stereoComfortTarget / 1000.0 / comfortSeparation) :
++            StereoAutoConvergence::TargetDisparityFraction;
 +        stereoAutoConvergence.setSettings(ext.sharedResources->userConfig.stereoAutoConvergence,
-+            float(ext.sharedResources->userConfig.stereoConvergence));
++            float(ext.sharedResources->userConfig.stereoConvergence), comfortFraction);
 +        workloadConfig.stereoConvergence = stereoAutoConvergence.applied();
 +        workloadConfig.stereoFocusDepth = stereoAutoConvergence.focusDepth();
 +
@@ -6782,7 +6831,7 @@ new file mode 100644
 index 0000000..e0e6eb0
 --- /dev/null
 +++ b/src/render/rt64_stereo_auto_convergence.cpp
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,99 @@
 +//
 +// RT64
 +//
@@ -6793,8 +6842,9 @@ index 0000000..e0e6eb0
 +#include <cmath>
 +
 +namespace RT64 {
-+    void StereoAutoConvergence::setSettings(bool enabledValue, float manualConvergenceValue) {
++    void StereoAutoConvergence::setSettings(bool enabledValue, float manualConvergenceValue, float targetFractionValue) {
 +        enabled = enabledValue;
++        targetFraction = std::max(targetFractionValue, -0.9f);
 +        manualConvergence = std::max(manualConvergenceValue, NearClamp);
 +
 +        // Turning it off forgets the scene; turning it on fits the next frame.
@@ -6836,7 +6886,7 @@ index 0000000..e0e6eb0
 +        // the pair spans that fraction of the width): the budget caps c at
 +        // near * (1 + budget). It doesn't depend on the separation, and the slider, the
 +        // ceiling, applies at once without waiting for a scene.
-+        const float fitted = sceneNear * (1.0f + TargetDisparityFraction);
++        const float fitted = sceneNear * (1.0f + targetFraction);
 +        return std::clamp(fitted, NearClamp, manualConvergence);
 +    }
 +
@@ -6886,7 +6936,7 @@ new file mode 100644
 index 0000000..3f27bba
 --- /dev/null
 +++ b/src/render/rt64_stereo_auto_convergence.h
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,66 @@
 +//
 +// RT64
 +//
@@ -6923,6 +6973,9 @@ index 0000000..3f27bba
 +
 +        bool enabled = false;
 +        float manualConvergence = 200.0f;
++        // The pop-out budget as a fraction of the separation (the comfort target over the
++        // separation, see StereoAutoConvergence::setSettings' caller); TargetDisparityFraction until set.
++        float targetFraction = TargetDisparityFraction;
 +        bool initialized = false;
 +        // Wants the next frame's depth to fit a new scene to.
 +        bool snapPending = false;
@@ -6930,7 +6983,7 @@ index 0000000..3f27bba
 +        float sceneNear = 0.0f;
 +        float sceneMedian = 0.0f;
 +
-+        void setSettings(bool enabled, float manualConvergence);
++        void setSettings(bool enabled, float manualConvergence, float targetFraction);
 +        // A scene begins with the frame being rendered: fit the convergence to its depth.
 +        void requestSnap();
 +        bool wantsDepth() const { return enabled && snapPending; }
@@ -7245,7 +7298,7 @@ index b4ff4e9..863e57e 100644
          case UserConfiguration::Filtering::Nearest:
              shader = &p.shaderLibrary->videoInterfaceNearest;
              sampler = p.shaderLibrary->samplerLibrary.nearest.borderBorder.get();
-@@ -65,28 +117,130 @@ namespace RT64 {
+@@ -65,28 +117,136 @@ namespace RT64 {
              descriptorSetSampler = sampler;
          }
  
@@ -7301,11 +7354,15 @@ index b4ff4e9..863e57e 100644
 +            pushConstants.videoResolution = { float(p.textureWidth), float(p.textureHeight) };
 +            pushConstants.gamma = 1.0f;
 +            pushConstants.outputGammaInv = 1.0f;
++            pushConstants.ghostContrast = 1.0f;
++            pushConstants.ghostBlackFloor = 0.0f;
 +        }
 +        else {
 +            pushConstants.videoResolution = computeHDSize(hlslpp::float2(p.vi->fbSize()), p.resolutionScale, p.downsamplingScale);
 +            pushConstants.gamma = p.vi->gamma();
 +            pushConstants.outputGammaInv = (p.outputGamma > 0.0f) ? (1.0f / p.outputGamma) : 1.0f;
++            pushConstants.ghostContrast = p.ghostContrast;
++            pushConstants.ghostBlackFloor = p.ghostBlackFloor;
 +        }
 +
          pushConstants.textureResolution = { float(p.textureWidth), float(p.textureHeight) };
@@ -7315,11 +7372,13 @@ index b4ff4e9..863e57e 100644
 +        // squashed image; top-and-bottom is the same with half-height draws (the left eye
 +        // on the top half); interlaced modes are a single draw and the shader picks a
 +        // texture per scanline.
-+        const bool stereoInterlaced = !p.blitTexture && ((p.stereoMode == 3) || (p.stereoMode == 4));
++        const bool stereoInterlaced = !p.blitTexture && (p.textureRight != nullptr) &&
++            ((p.stereoMode == 3) || (p.stereoMode == 4) || (p.stereoMode == 8) || (p.stereoMode == 9) || (p.stereoMode == 10));
 +        const bool stereoSideBySide = ((p.stereoMode == 1) || (p.stereoMode == 2)) && ((p.textureRight != nullptr) || p.blitTexture);
 +        const bool stereoOverUnder = (p.stereoMode == 5) && ((p.textureRight != nullptr) || p.blitTexture);
 +        pushConstants.stereoMode = stereoInterlaced ? p.stereoMode : 0;
 +        pushConstants.stereoRowParity = p.stereoRowParity & 1;
++        pushConstants.stereoColumnParity = p.stereoColumnParity & 1;
  
          p.commandList->setPipeline(shader->pipeline.get());
          p.commandList->setGraphicsPipelineLayout(shader->pipelineLayout.get());
@@ -7413,7 +7472,7 @@ diff --git a/src/render/rt64_vi_renderer.h b/src/render/rt64_vi_renderer.h
 index 8a3782a..9bd9a8a 100644
 --- a/src/render/rt64_vi_renderer.h
 +++ b/src/render/rt64_vi_renderer.h
-@@ -11,14 +11,50 @@
+@@ -11,14 +11,55 @@
  #include "rt64_shader_library.h"
  
  namespace RT64 {
@@ -7447,9 +7506,14 @@ index 8a3782a..9bd9a8a 100644
 +            // modes (a window whose client area starts on an odd screen row would otherwise
 +            // show each eye the other eye's rows on a line-interleaved display).
 +            int32_t stereoRowParity = 0;
++            // Conker: the same for the first column, for the column and checkerboard modes.
++            int32_t stereoColumnParity = 0;
 +            // Conker: the gamma lift the stereo modes present with (UserConfiguration::stereoGamma):
 +            // the image goes out as in^(1/outputGamma). 1 leaves it as it is.
 +            float outputGamma = 1.0f;
++            // Conker: ghost reduction (see VideoInterfaceCB): the contrast scale and the black floor.
++            float ghostContrast = 1.0f;
++            float ghostBlackFloor = 0.0f;
 +            // Conker: draw the side-by-side pair into a targetWidth x targetHeight target whose
 +            // halves are each a whole (targetWidth / 2) x targetHeight presentation of an eye,
 +            // letterboxed like a plain present. Used to compose the full 2W x H intermediate
@@ -7620,7 +7684,7 @@ diff --git a/src/shaders/VideoInterfacePS.hlsl b/src/shaders/VideoInterfacePS.hl
 index 3f33475..6eefe1e 100644
 --- a/src/shaders/VideoInterfacePS.hlsl
 +++ b/src/shaders/VideoInterfacePS.hlsl
-@@ -7,15 +7,20 @@
+@@ -7,15 +7,25 @@
  [[vk::push_constant]] ConstantBuffer<VideoInterfaceCB> gConstants : register(b0);
  Texture2D<float4> gInput : register(t1);
  SamplerState gSampler : register(s2);
@@ -7640,10 +7704,15 @@ index 3f33475..6eefe1e 100644
 +    // Conker: the stereo modes' gamma lift. A power curve keeps 0 at 0 and 1 at 1, so it
 +    // brightens the midtones and shadows without clipping anything.
 +    gammaCorrectedColor.rgb = pow(saturate(gammaCorrectedColor.rgb), gConstants.outputGammaInv);
++    // Conker: ghost reduction. Squeezing the range toward mid-grey shrinks the brightness
++    // difference between the eyes, which is what makes a display's crosstalk visible; the
++    // black floor leaves room for displays that cancel crosstalk by subtracting the other eye.
++    gammaCorrectedColor.rgb = (gammaCorrectedColor.rgb - 0.5f) * gConstants.ghostContrast + 0.5f;
++    gammaCorrectedColor.rgb = gammaCorrectedColor.rgb * (1.0f - gConstants.ghostBlackFloor) + gConstants.ghostBlackFloor;
      gammaCorrectedColor.rgb *= max(1.0f - outsideBorder.x - outsideBorder.y, 0.0f);
      gammaCorrectedColor.a = 1.0f;
      return gammaCorrectedColor;
-@@ -24,18 +29,42 @@ float4 SampleInput(float2 uv) {
+@@ -24,18 +29,66 @@ float4 SampleInput(float2 uv) {
  //
  // Sourced from https://www.shadertoy.com/view/csX3RH
  //
@@ -7690,6 +7759,30 @@ index 3f33475..6eefe1e 100644
 +            return SampleInput(gInputRight, inputUV);
 +        }
 +    }
++    // The column (8) and checkerboard (9) modes pick the eye the same way by screen column
++    // and by the sum of column and row; anaglyph (10) mixes the two eyes into red and cyan.
++    else if ((gConstants.stereoMode == 8) || (gConstants.stereoMode == 9)) {
++        const int column = (int)pos.x + gConstants.stereoColumnParity;
++        const int row = (int)pos.y + gConstants.stereoRowParity;
++        const bool odd = (((gConstants.stereoMode == 9) ? (column + row) : column) & 1) != 0;
++        if (odd) {
++            return SampleInput(gInputRight, inputUV);
++        }
++    }
++    else if (gConstants.stereoMode == 10) {
++        // Red/cyan with a cross-talk matrix: each channel takes a little of the other eye
++        // with a negative weight, which cancels the filters' imperfect blocking. The left
++        // eye is behind the red lens.
++        const float4 left = SampleInput(gInput, inputUV);
++        const float4 right = SampleInput(gInputRight, inputUV);
++        const float r = saturate( 0.437f * left.r + 0.449f * left.g + 0.164f * left.b
++                                - 0.011f * right.r - 0.032f * right.g - 0.007f * right.b);
++        const float g = saturate(-0.062f * left.r - 0.062f * left.g - 0.024f * left.b
++                                + 0.377f * right.r + 0.761f * right.g + 0.009f * right.b);
++        const float b = saturate(-0.048f * left.r - 0.050f * left.g - 0.017f * left.b
++                                - 0.026f * right.r - 0.093f * right.g + 1.234f * right.b);
++        return float4(r, g, b, 1.0f);
++    }
 +
 +    return SampleInput(gInput, inputUV);
 +}
@@ -7697,7 +7790,7 @@ diff --git a/src/shared/rt64_video_interface.h b/src/shared/rt64_video_interface
 index b51cf09..b04aa83 100644
 --- a/src/shared/rt64_video_interface.h
 +++ b/src/shared/rt64_video_interface.h
-@@ -13,6 +13,15 @@ namespace interop {
+@@ -13,6 +13,22 @@ namespace interop {
          float2 videoResolution;
          float2 textureResolution;
          float gamma;
@@ -7710,6 +7803,13 @@ index b51cf09..b04aa83 100644
 +        int stereoRowParity;
 +        // Conker: 1 / the stereo modes' gamma lift (1 leaves the image as it is).
 +        float outputGammaInv;
++        // Conker: the screen column parity of the target's first column, for the column and
++        // checkerboard modes (stereoRowParity's counterpart).
++        int stereoColumnParity;
++        // Conker: ghost reduction. The contrast is a scale (1 is off) and the black floor
++        // a fraction (0 is off).
++        float ghostContrast;
++        float ghostBlackFloor;
      };
  #ifdef HLSL_CPU
  };

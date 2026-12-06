@@ -976,7 +976,7 @@ diff --git a/ultramodern/include/ultramodern/config.hpp b/ultramodern/include/ul
 index 2f22456..1e038bb 100644
 --- a/ultramodern/include/ultramodern/config.hpp
 +++ b/ultramodern/include/ultramodern/config.hpp
-@@ -57,6 +57,21 @@ namespace ultramodern {
+@@ -57,6 +57,25 @@ namespace ultramodern {
              Off,
              OptionCount
          };
@@ -993,12 +993,16 @@ index 2f22456..1e038bb 100644
 +            LeiaSR,
 +            // Conker: full side by side, each eye a whole half-window picture.
 +            SideBySideFull,
++            // Conker: one eye per column, per pixel cell, and red/cyan anaglyph.
++            ColumnInterlaced,
++            Checkerboard,
++            Anaglyph,
 +            OptionCount
 +        };
          enum class PresentationMode {
              Console,
              SkipBuffering,
-@@ -76,6 +91,19 @@ namespace ultramodern {
+@@ -76,6 +91,25 @@ namespace ultramodern {
              HighPrecisionFramebuffer hpfb_option;
              int rr_manual_value;
              int ds_option;
@@ -1015,6 +1019,12 @@ index 2f22456..1e038bb 100644
 +            // it on the screen plane, positive values bring it out toward the viewer,
 +            // negative values push it into the screen.
 +            double stereo_hud_depth_option = 0.0;
++            // How far the nearest thing may pop out before auto convergence pulls the screen plane
++            // in (tenths of a percent of the screen width), and the ghost reduction: the contrast
++            // in percent (100 = off) and the black floor in percent (0 = off).
++            double stereo_comfort_target_option = 20.0;
++            double stereo_ghost_contrast_option = 100.0;
++            double stereo_ghost_black_floor_option = 0.0;
  
              virtual ~GraphicsConfig() = default;
  

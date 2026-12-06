@@ -870,7 +870,7 @@ diff --git a/recompui/include/recompui/config.h b/recompui/include/recompui/conf
 index 38b84f5..a760251 100644
 --- a/recompui/include/recompui/config.h
 +++ b/recompui/include/recompui/config.h
-@@ -61,6 +61,16 @@ namespace recompui {
+@@ -61,6 +61,19 @@ namespace recompui {
                  inline const std::string hpfb_option = "hpfb_option";
                  inline const std::string rr_manual_value = "rr_manual_value";
                  inline const std::string ds_option = "ds_option";
@@ -884,6 +884,9 @@ index 38b84f5..a760251 100644
 +                inline const std::string stereo_auto_convergence_option = "stereo_auto_convergence_option";
 +                inline const std::string stereo_gamma_option = "stereo_gamma_option";
 +                inline const std::string stereo_hud_depth_option = "stereo_hud_depth_option";
++                inline const std::string stereo_comfort_target_option = "stereo_comfort_target_option";
++                inline const std::string stereo_ghost_contrast_option = "stereo_ghost_contrast_option";
++                inline const std::string stereo_ghost_black_floor_option = "stereo_ghost_black_floor_option";
              }
      
              void update_msaa_supported(bool supported);
@@ -1873,7 +1876,7 @@ diff --git a/recompui/src/config/ui_config_tab_graphics.cpp b/recompui/src/confi
 index 4fdf81f..378e4fb 100644
 --- a/recompui/src/config/ui_config_tab_graphics.cpp
 +++ b/recompui/src/config/ui_config_tab_graphics.cpp
-@@ -95,6 +95,20 @@ namespace recompui {
+@@ -95,6 +95,23 @@ namespace recompui {
              {ultramodern::renderer::HUDRatioMode::Full, "Expand"},
          };
  
@@ -1881,20 +1884,23 @@ index 4fdf81f..378e4fb 100644
 +        // right eye's image on the left), for viewers who cross their eyes or use displays
 +        // that swap the sides.
 +        static EnumOptionVector stereo_mode_options = {
-+            {ultramodern::renderer::StereoMode::Off, "Off"},
-+            {ultramodern::renderer::StereoMode::SideBySide, "SideBySide", "Side by side"},
-+            {ultramodern::renderer::StereoMode::SideBySideFull, "SideBySideFull", "Side by side (full)"},
-+            {ultramodern::renderer::StereoMode::CrossEye, "CrossEye", "Cross-eye (X-view)"},
-+            {ultramodern::renderer::StereoMode::Interlaced, "Interlaced"},
-+            {ultramodern::renderer::StereoMode::InterlacedReversed, "InterlacedReversed", "Interlaced rev."},
-+            {ultramodern::renderer::StereoMode::TopAndBottom, "TopAndBottom", "Top and bottom"},
-+            {ultramodern::renderer::StereoMode::LeiaSR, "LeiaSR", "Leia SR (glasses-free)"},
++            {ultramodern::renderer::StereoMode::Off, "Off", "Off"},
++            {ultramodern::renderer::StereoMode::SideBySide, "SideBySide", "SbS"},
++            {ultramodern::renderer::StereoMode::SideBySideFull, "SideBySideFull", "SbS (Full)"},
++            {ultramodern::renderer::StereoMode::TopAndBottom, "TopAndBottom", "TaB"},
++            {ultramodern::renderer::StereoMode::Interlaced, "Interlaced", "RowInt"},
++            {ultramodern::renderer::StereoMode::InterlacedReversed, "InterlacedReversed", "RowInt Rev."},
++            {ultramodern::renderer::StereoMode::ColumnInterlaced, "ColumnInterlaced", "ColInt"},
++            {ultramodern::renderer::StereoMode::Checkerboard, "Checkerboard", "Checker"},
++            {ultramodern::renderer::StereoMode::Anaglyph, "Anaglyph", "Anaglyph"},
++            {ultramodern::renderer::StereoMode::CrossEye, "CrossEye", "Cross-eye"},
++            {ultramodern::renderer::StereoMode::LeiaSR, "LeiaSR", "Leia SR"},
 +        };
 +
          static const std::string get_downsampling_details(ultramodern::renderer::Resolution res_option, DownsamplingOption ds_option) {
              switch (res_option) {
                  default:
-@@ -177,6 +191,29 @@ namespace recompui {
+@@ -177,6 +191,32 @@ namespace recompui {
  
              new_config.ds_option = get_graphics_enum_value<int>(graphics::options::ds_option);
  
@@ -1920,24 +1926,29 @@ index 4fdf81f..378e4fb 100644
 +            new_config.stereo_auto_convergence_option = get_graphics_bool_value(graphics::options::stereo_auto_convergence_option);
 +            new_config.stereo_gamma_option = get_graphics_number_value<double>(graphics::options::stereo_gamma_option);
 +            new_config.stereo_hud_depth_option = get_graphics_number_value<double>(graphics::options::stereo_hud_depth_option);
++            new_config.stereo_comfort_target_option = get_graphics_number_value<double>(graphics::options::stereo_comfort_target_option);
++            new_config.stereo_ghost_contrast_option = get_graphics_number_value<double>(graphics::options::stereo_ghost_contrast_option);
++            new_config.stereo_ghost_black_floor_option = get_graphics_number_value<double>(graphics::options::stereo_ghost_black_floor_option);
 +
              ultramodern::renderer::set_graphics_config(new_config);
          }
  
-@@ -359,6 +396,120 @@ namespace recompui {
+@@ -359,6 +396,177 @@ namespace recompui {
                  true
              );
  
 +            config.add_enum_option(
 +                graphics::options::stereo_mode_option,
-+                "3D Stereo",
-+                "Renders the game for stereoscopic displays or glasses: side by side, cross-eye (X-view, the swapped layout) or line-interlaced for 3D TVs. The game's screen-space effects (sparks, smoke) are given their 3D depth, while HUD and menus stay on the screen plane."
++                "Stereoscopic 3D",
++                "Renders the game from two viewpoints and packs them into a single frame for stereo-capable displays. The game's screen-space effects (sparks, smoke) are given their 3D depth, while HUD and menus stay on the screen plane."
 +                "<br />"
 +                "<br />"
-+                "Side by side squeezes each eye into half of the screen, as 3D TVs expect. Side by side (full) gives each eye a whole half of the window at its own shape instead: for a 32:9 window (3840 x 1080, two 16:9 eyes) or a VR viewer set to full SBS."
++                "<recomp-color primary>SbS</recomp-color> and <recomp-color primary>TaB</recomp-color> are for 3D TVs, VR injectors and AR glasses. <recomp-color primary>SbS (Full)</recomp-color> gives each eye a whole half of the window at its own shape instead of squeezing it: for a 32:9 window (3840 x 1080, two 16:9 eyes) or a VR viewer set to full SbS. "
++                "<recomp-color primary>RowInt</recomp-color>, <recomp-color primary>ColInt</recomp-color> and <recomp-color primary>Checker</recomp-color> alternate the eyes per row, column or pixel cell for passive 3D displays, and work best at the display's native resolution. <recomp-color primary>RowInt Rev.</recomp-color> is RowInt with the eyes swapped, for a passive display (or glasses) that shows the depth inside out. "
++                "<recomp-color primary>Anaglyph</recomp-color> is for red/cyan glasses. <recomp-color primary>Cross-eye</recomp-color> is side by side with the eyes swapped, for free viewing by crossing your eyes (X-view)."
 +                "<br />"
 +                "<br />"
-+                "Leia SR weaves the two images onto a Simulated Reality (glasses-free) display's lenticular panel when one and its runtime are available; otherwise it presents side by side."
++                "<recomp-color primary>Leia SR</recomp-color> weaves the two images onto a Simulated Reality (glasses-free) display's lenticular panel when one and its runtime are available; otherwise it presents side by side."
 +                "<br />"
 +                "<br />"
 +                "<recomp-color primary>Note: MS Anti-Aliasing is turned off while a 3D mode is active. Leia SR requires the DirectX 12 graphics API.</recomp-color>",
@@ -1957,6 +1968,9 @@ index 4fdf81f..378e4fb 100644
 +                    ultramodern::renderer::StereoMode::Interlaced,
 +                    ultramodern::renderer::StereoMode::InterlacedReversed,
 +                    ultramodern::renderer::StereoMode::TopAndBottom,
++                    ultramodern::renderer::StereoMode::ColumnInterlaced,
++                    ultramodern::renderer::StereoMode::Checkerboard,
++                    ultramodern::renderer::StereoMode::Anaglyph,
 +                    ultramodern::renderer::StereoMode::LeiaSR
 +                );
 +            }
@@ -1999,6 +2013,20 @@ index 4fdf81f..378e4fb 100644
 +                );
 +            }
 +
++            config.add_number_option(
++                graphics::options::stereo_hud_depth_option,
++                "HUD Depth",
++                "Moves the HUD and the game's other 2D overlays (counters, text, the game's own menus) off the screen plane in the 3D modes. Positive values bring them out toward you, negative values push them into the screen, and 0 keeps them on it. At 100% they stand as far in front of the screen as the background is behind it. Fades and other full-screen effects stay on the screen. Ctrl or Alt + Page Up/Page Down also adjust it while playing.",
++                -100.0, 100.0, 5.0, 0, true, 0.0
++            );
++            {
++                config.add_option_hidden_dependency(
++                    graphics::options::stereo_hud_depth_option,
++                    graphics::options::stereo_mode_option,
++                    ultramodern::renderer::StereoMode::Off
++                );
++            }
++
 +            config.add_bool_option(
 +                graphics::options::stereo_auto_convergence_option,
 +                "Auto Convergence",
@@ -2015,6 +2043,58 @@ index 4fdf81f..378e4fb 100644
 +            }
 +
 +            config.add_number_option(
++                graphics::options::stereo_comfort_target_option,
++                "Comfort Target",
++                "How far the nearest thing on screen may pop out before <recomp-color primary>Auto Convergence</recomp-color> pulls the screen plane in, in tenths of a percent of screen width. <recomp-color primary>0</recomp-color> puts the screen plane right on the nearest object; <recomp-color primary>negative</recomp-color> values push it in front of that, so the whole scene sits behind the screen with no pop-out at all; positive values allow more pop-out. The default 20 is 2% of the screen, 40% of the default separation.",
++                -20.0, 30.0, 1.0, 0, false, 20.0
++            );
++            {
++                config.add_option_hidden_dependency(
++                    graphics::options::stereo_comfort_target_option,
++                    graphics::options::stereo_mode_option,
++                    ultramodern::renderer::StereoMode::Off
++                );
++            }
++
++            {
++                // Only meaningful with Auto Convergence on.
++                std::vector<recomp::config::ConfigValueVariant> auto_convergence_off = { false };
++                config.add_option_disable_dependency(
++                    graphics::options::stereo_comfort_target_option,
++                    graphics::options::stereo_auto_convergence_option,
++                    auto_convergence_off
++                );
++            }
++
++            config.add_number_option(
++                graphics::options::stereo_ghost_contrast_option,
++                "Ghost Reduction: Contrast",
++                "Reduces <recomp-color primary>ghosting</recomp-color> (a faint copy of the other eye bleeding through) by squeezing the image's contrast before it reaches the display. How visible a display's crosstalk is depends on the brightness difference between the two eyes, so compressing the range shrinks the leak directly. Costs contrast across the whole image. <recomp-color primary>100</recomp-color> is off; try <recomp-color primary>90</recomp-color> first and go lower only if edges still ghost.",
++                50.0, 100.0, 1.0, 0, false, 100.0
++            );
++            {
++                config.add_option_hidden_dependency(
++                    graphics::options::stereo_ghost_contrast_option,
++                    graphics::options::stereo_mode_option,
++                    ultramodern::renderer::StereoMode::Off
++                );
++            }
++
++            config.add_number_option(
++                graphics::options::stereo_ghost_black_floor_option,
++                "Ghost Reduction: Black Floor",
++                "Raises the black level, leaving white alone. Displays that cancel crosstalk themselves (some autostereoscopic panels) subtract part of the opposite eye, which drives dark pixels below zero where they clip, and the clipped part is what you still see as a ghost. Lifting the floor gives that subtraction room to work. Costs black level rather than contrast, and only helps on displays that actually cancel. <recomp-color primary>0</recomp-color> is off; try <recomp-color primary>2</recomp-color>-<recomp-color primary>5</recomp-color>, blacks go grey fast above that.",
++                0.0, 20.0, 1.0, 0, false, 0.0
++            );
++            {
++                config.add_option_hidden_dependency(
++                    graphics::options::stereo_ghost_black_floor_option,
++                    graphics::options::stereo_mode_option,
++                    ultramodern::renderer::StereoMode::Off
++                );
++            }
++
++            config.add_number_option(
 +                graphics::options::stereo_gamma_option,
 +                "3D Gamma",
 +                "Brightens the picture in the 3D modes to make up for the light a 3D display and its glasses take away (1.00 leaves it as it is). It lifts the midtones and the shadows while black stays black and white stays white, so nothing gets washed out or clipped. Around 1.20 to 1.30 suits most passive displays.",
@@ -2023,20 +2103,6 @@ index 4fdf81f..378e4fb 100644
 +            {
 +                config.add_option_hidden_dependency(
 +                    graphics::options::stereo_gamma_option,
-+                    graphics::options::stereo_mode_option,
-+                    ultramodern::renderer::StereoMode::Off
-+                );
-+            }
-+
-+            config.add_number_option(
-+                graphics::options::stereo_hud_depth_option,
-+                "HUD Depth",
-+                "Moves the HUD and the game's other 2D overlays (counters, text, the game's own menus) off the screen plane in the 3D modes. Positive values bring them out toward you, negative values push them into the screen, and 0 keeps them on it. At 100% they stand as far in front of the screen as the background is behind it. Fades and other full-screen effects stay on the screen. Ctrl or Alt + Page Up/Page Down also adjust it while playing.",
-+                -100.0, 100.0, 5.0, 0, true, 0.0
-+            );
-+            {
-+                config.add_option_hidden_dependency(
-+                    graphics::options::stereo_hud_depth_option,
 +                    graphics::options::stereo_mode_option,
 +                    ultramodern::renderer::StereoMode::Off
 +                );
@@ -2172,7 +2238,7 @@ diff --git a/recompui/src/renderer/rt64_render_context.cpp b/recompui/src/render
 index a7954c7..1c9ccd6 100644
 --- a/recompui/src/renderer/rt64_render_context.cpp
 +++ b/recompui/src/renderer/rt64_render_context.cpp
-@@ -138,6 +138,30 @@ RT64::EnhancementConfiguration::Presentation::Mode to_rt64(ultramodern::renderer
+@@ -138,6 +138,36 @@ RT64::EnhancementConfiguration::Presentation::Mode to_rt64(ultramodern::renderer
      }
  }
  
@@ -2191,6 +2257,12 @@ index a7954c7..1c9ccd6 100644
 +            return RT64::UserConfiguration::StereoMode::InterlacedReversed;
 +        case ultramodern::renderer::StereoMode::TopAndBottom:
 +            return RT64::UserConfiguration::StereoMode::TopAndBottom;
++        case ultramodern::renderer::StereoMode::ColumnInterlaced:
++            return RT64::UserConfiguration::StereoMode::ColumnInterlaced;
++        case ultramodern::renderer::StereoMode::Checkerboard:
++            return RT64::UserConfiguration::StereoMode::Checkerboard;
++        case ultramodern::renderer::StereoMode::Anaglyph:
++            return RT64::UserConfiguration::StereoMode::Anaglyph;
 +        case ultramodern::renderer::StereoMode::LeiaSR:
 +            return RT64::UserConfiguration::StereoMode::LeiaSR;
 +        default:
@@ -2203,7 +2275,7 @@ index a7954c7..1c9ccd6 100644
  void set_application_user_config(RT64::Application* application, const ultramodern::renderer::GraphicsConfig& config) {
      switch (config.res_option) {
          default:
-@@ -177,6 +201,14 @@ void set_application_user_config(RT64::Application* application, const ultramode
+@@ -177,6 +201,17 @@ void set_application_user_config(RT64::Application* application, const ultramode
      application->userConfig.refreshRateTarget = config.rr_manual_value;
      application->userConfig.internalColorFormat = to_rt64(config.hpfb_option);
      application->userConfig.displayBuffering = RT64::UserConfiguration::DisplayBuffering::Triple;
@@ -2215,6 +2287,9 @@ index a7954c7..1c9ccd6 100644
 +        application->userConfig.stereoAutoConvergence = config.stereo_auto_convergence_option;
 +        application->userConfig.stereoGamma = config.stereo_gamma_option;
 +        application->userConfig.stereoHudDepth = config.stereo_hud_depth_option;
++        application->userConfig.stereoComfortTarget = config.stereo_comfort_target_option;
++        application->userConfig.stereoGhostContrast = config.stereo_ghost_contrast_option;
++        application->userConfig.stereoGhostBlackFloor = config.stereo_ghost_black_floor_option;
  }
  
  ultramodern::renderer::SetupResult map_setup_result(RT64::Application::SetupResult rt64_result) {

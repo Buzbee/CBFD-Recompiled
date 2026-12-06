@@ -1,8 +1,9 @@
 # Conker's Bad Fur Day 3D Stereo
 
 **Conker's Bad Fur Day** (N64, 2001) playable on PC in stereoscopic 3D:
-side-by-side (half and full), top-and-bottom, cross-view, interlaced (normal and
-reversed), and Leia SR lenticular panels. It's [agrofubris](https://github.com/agrofubris)'s
+side-by-side (half and full), top-and-bottom, cross-view, row, column and
+checkerboard interlaced (row also reversed), red/cyan anaglyph, and Leia SR
+lenticular panels. It's [agrofubris](https://github.com/agrofubris)'s
 3D edition of sciaschi's native port,
 [CBFD-Recompiled](https://github.com/sciaschi/CBFD-Recompiled), with a true
 per-eye renderer: each eye gets its own camera, not a shifted copy of a flat
@@ -42,7 +43,7 @@ Captured at 1920 x 1080, 15 % separation, with Auto Convergence on.
    it anywhere you can write to.
 2. **Run `ConkerRecomp.exe`.** The first time, the launcher asks for your ROM:
    pick your own US `.z64` of Conker's Bad Fur Day. It's checked and remembered.
-3. **Pick your display format** under Settings > Graphics > 3D Stereo, then
+3. **Pick your display format** under Settings > Graphics > Stereoscopic 3D, then
    **Start Game**.
 
 If Windows says `VCRUNTIME140.dll` or `MSVCP140.dll` is missing, install
@@ -52,12 +53,14 @@ Microsoft's Visual C++ Redistributable (x64).
 
 | Display | 3D Stereo mode |
 | --- | --- |
-| Passive (polarised, row-interlaced) monitor | `Interlaced` or `Interlaced rev.`, whichever gives correct depth with your glasses |
-| 3D TV / projector, side-by-side | `Side by side` |
-| 32:9 window (3840 x 1080), or a VR viewer set to full SBS | `Side by side (full)` |
-| 3D TV / projector, top-and-bottom | `Top and bottom` |
-| Leia SR glasses-free panel | `Leia SR (glasses-free)` |
-| Cross-eye free viewing | `Cross-eye (X-view)` |
+| Passive (polarised, row-interlaced) monitor | `RowInt` or `RowInt Rev.`, whichever gives correct depth with your glasses |
+| Column- or checkerboard-interlaced display | `ColInt` or `Checker` |
+| Red/cyan glasses (any display) | `Anaglyph` |
+| 3D TV / projector, side-by-side | `SbS` |
+| 32:9 window (3840 x 1080), or a VR viewer set to full SBS | `SbS (Full)` |
+| 3D TV / projector, top-and-bottom | `TaB` |
+| Leia SR glasses-free panel | `Leia SR` |
+| Cross-eye free viewing | `Cross-eye` |
 
 Side by side, top and bottom and cross-eye are the half formats: each eye is
 rendered at the screen's shape and squeezed into its half, and the display
@@ -82,12 +85,19 @@ Parallax follows 3D Vision: `parallax = Separation × (1 − Convergence / dista
 - **Auto Convergence** (off by default): on each camera cut, sets the
   convergence once for the new shot so close-ups don't pop out too far. It never
   changes during a shot and never goes past your Stereo Convergence.
+- **Comfort Target** (−20 to 30 tenths of a percent of the screen width, 20 by
+  default): how far the nearest thing in a shot may pop out before Auto
+  Convergence pulls the screen plane in. 0 puts the plane on the nearest object;
+  negative values keep the whole shot behind the screen.
 - **HUD Depth** (−100 to 100 %, 0 by default): lifts the HUD and the game's other
   2D overlays off the screen plane. Positive brings them out toward you; at 100 %
   they stand as far in front of the screen as the background is behind it.
   Fades and other full-screen effects stay on the screen.
 - **3D Gamma** (1.00–2.00): brightens the picture for the light 3D glasses take
   away; around 1.20 to 1.30 suits most passive displays.
+- **Ghost Reduction: Contrast** (50–100 %, 100 is off) and **Black Floor** (0–20 %,
+  0 is off): reduce the faint copy of the other eye that some displays show, by
+  squeezing the contrast or lifting the black level. Try a contrast of 90 first.
 
 While playing, **Ctrl + arrows** adjust separation (left/right) and convergence
 (up/down), **Ctrl + Page Up/Page Down** the HUD depth, and **Alt** instead of Ctrl
