@@ -3088,7 +3088,7 @@ index 778e08b..f53d597 100644
          void updatePerspective(const hlslpp::float4x4 &prevTransform, const hlslpp::float4x4 &curTransform, uint8_t perspInterpolation);
  
 diff --git a/src/hle/rt64_rsp.cpp b/src/hle/rt64_rsp.cpp
-index 1da2550..a767927 100644
+index 1da2550..fcc2fae 100644
 --- a/src/hle/rt64_rsp.cpp
 +++ b/src/hle/rt64_rsp.cpp
 @@ -4,10 +4,17 @@
@@ -3512,7 +3512,7 @@ index 1da2550..a767927 100644
              viewportStackSize++;
          }
      }
-@@ -1067,9 +1363,90 @@ namespace RT64 {
+@@ -1067,9 +1363,96 @@ namespace RT64 {
          Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
          FramebufferPair &fbPair = workload.fbPairs[workload.currentFramebufferPairIndex()];
          const Projection::Type projType = getCurrentProjectionType();
@@ -3537,26 +3537,32 @@ index 1da2550..a767927 100644
 +
 +                DrawData &drawData = workload.drawData;
 +                const TransformGroup baseGroup = drawData.transformGroups[drawData.viewProjTransformGroups[curViewProjIndex]];
-+                // CONKER_SKY_LOG: every distinct (group, blender) pair of the triangles drawn (the first 48).
++                // The group the matrix on top of the RSP's stack was loaded under: what the game tagged, which a
++                // projection added for it records (see addCurrentProjection), against the group the draw table has.
++                const uint32_t stackGroupId = extended.projectionGroupStack[projectionMatrixStackSize - 1].matrixId;
++
++                // CONKER_SKY_LOG: every distinct (table group, stack group, blender) of the triangles drawn (the first 64).
 +                static const bool splitLog = (std::getenv("CONKER_SKY_LOG") != nullptr);
 +                if (splitLog) {
-+                    static uint64_t pairsLogged[48];
-+                    static int pairCount = 0;
++                    static uint32_t triplesLogged[64][3];
++                    static int tripleCount = 0;
 +                    const uint32_t seenBlender = (state->rdp->otherMode.L >> 16) & 0xFFFFU;
-+                    const uint64_t pair = (uint64_t(baseGroup.matrixId) << 16) | seenBlender;
 +                    bool known = false;
-+                    for (int k = 0; k < pairCount; k++) {
-+                        known = known || (pairsLogged[k] == pair);
++                    for (int k = 0; k < tripleCount; k++) {
++                        known = known || ((triplesLogged[k][0] == baseGroup.matrixId) && (triplesLogged[k][1] == stackGroupId) && (triplesLogged[k][2] == seenBlender));
 +                    }
 +
-+                    if (!known && (pairCount < 48)) {
-+                        pairsLogged[pairCount++] = pair;
-+                        std::fprintf(conkerSkyLogStream(), "[RT64] sky split: tri group %08X blender %04X (clouds are %04X) view proj index %u of %zu\n",
-+                            baseGroup.matrixId, seenBlender, cloudBlend, uint32_t(curViewProjIndex), drawData.viewProjTransformGroups.size());
++                    if (!known && (tripleCount < 64)) {
++                        triplesLogged[tripleCount][0] = baseGroup.matrixId;
++                        triplesLogged[tripleCount][1] = stackGroupId;
++                        triplesLogged[tripleCount][2] = seenBlender;
++                        tripleCount++;
++                        std::fprintf(conkerSkyLogStream(), "[RT64] sky split: tri table group %08X stack group %08X blender %04X (clouds are %04X) index %u of %zu\n",
++                            baseGroup.matrixId, stackGroupId, seenBlender, cloudBlend, uint32_t(curViewProjIndex), drawData.viewProjTransformGroups.size());
 +                    }
 +                }
 +
-+                if ((baseGroup.matrixId == skyId) || (baseGroup.matrixId == skyCloudId)) {
++                if ((baseGroup.matrixId == skyId) || (baseGroup.matrixId == skyCloudId) || (stackGroupId == skyId) || (stackGroupId == skyCloudId)) {
 +                    skyFamily = true;
 +                    const uint32_t blender = (state->rdp->otherMode.L >> 16) & 0xFFFFU;
 +                    if (blender == cloudBlend) {
@@ -3605,7 +3611,7 @@ index 1da2550..a767927 100644
          }
  
          // Check if the texture needs to be updated.
-@@ -1117,6 +1494,12 @@ namespace RT64 {
+@@ -1117,6 +1500,12 @@ namespace RT64 {
              used[a] = used[b] = used[c] = true;
          }
  
@@ -3618,7 +3624,7 @@ index 1da2550..a767927 100644
          // Indicates the vertex has been used in a tri. Whatever routines modify the vertex afterwards must use a new index instead.
  
          for (int i = 0; i < 3; i++) {
-@@ -1152,6 +1535,16 @@ namespace RT64 {
+@@ -1152,6 +1541,16 @@ namespace RT64 {
  
              const interop::RSPViewport &viewport = viewportStack[viewportStackSize - 1];
              const FixedRect viewportClipRect = viewport.rect(clipRatios.data());
@@ -3635,7 +3641,7 @@ index 1da2550..a767927 100644
              drawRect = viewportClipRect.intersection(scissorRect.intersection(drawRect));
              if (!drawRect.isNull()) {
                  fbPair.drawColorRect.merge(drawRect);
-@@ -1282,6 +1675,8 @@ namespace RT64 {
+@@ -1282,6 +1681,8 @@ namespace RT64 {
          extended.viewProjMatrixIdStackSize = 1;
          extended.viewProjMatrixIdStackChanged = false;
          extended.curViewProjMatrixIdGroupIndex = 0;
