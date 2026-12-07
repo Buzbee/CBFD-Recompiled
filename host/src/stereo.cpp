@@ -38,6 +38,10 @@
 
 #include <SDL.h>
 
+#include <cmath>
+#include <filesystem>
+
+#include "librecomp/config.hpp"
 #include "recomp.h"
 #include "ultramodern/config.hpp"
 
@@ -252,6 +256,41 @@ static bool sky_at_infinity() {
     return enabled;
 }
 
+// CONKER_SKY_LOG=1: conker_sky_log.txt beside the settings, a line each time the backdrop routine
+// finishes and its output (how many display list bytes it wrote) or the camera's yaw changes by a degree,
+// else every 60th call: to see whether the backdrop draws something at some angles and not others.
+static uint32_t sky_log_begin = 0;
+
+static void sky_log_end(uint8_t* rdram, gpr end) {
+    static FILE* file = std::fopen((recomp::get_config_path() / "conker_sky_log.txt").string().c_str(), "w");
+    if (file == nullptr) {
+        return;
+    }
+    const uint32_t camera_index = (uint32_t)MEM_W(0, (gpr)(int32_t)0x80082FA4); // D_80082FA4
+    const gpr view = (gpr)(int32_t)(0x800D9C10 + camera_index * 0x40);
+    auto read = [&](int32_t offset) {
+        const uint32_t word = (uint32_t)MEM_W(offset, view);
+        float value;
+        std::memcpy(&value, &word, sizeof(value));
+        return value;
+    };
+    // The camera looks along -z of its view matrix (rows of 4 floats): x, y and z are at 0x8, 0x18 and 0x28.
+    const float fx = -read(0x08), fy = -read(0x18), fz = -read(0x28);
+    const float yaw = std::atan2(fx, fz) * 57.29578f;
+    const float pitch = std::asin(std::fmax(-1.0f, std::fmin(1.0f, fy))) * 57.29578f;
+    const uint32_t bytes = (uint32_t)end - sky_log_begin;
+    static uint32_t last_bytes = 0;
+    static int last_yaw = 1000, calls = 0;
+    const int yaw_degrees = (int)std::floor(yaw);
+    if (bytes != last_bytes || yaw_degrees != last_yaw || (calls % 60) == 0) {
+        std::fprintf(file, "call %d: yaw %.1f pitch %.1f camera %u wrote %u bytes\n", calls, yaw, pitch, camera_index, bytes);
+        std::fflush(file);
+        last_bytes = bytes;
+        last_yaw = yaw_degrees;
+    }
+    calls++;
+}
+
 // After the function's first instruction (its stack frame): $a0 is the display list.
 // The group is pushed whenever the pop below will run, so the setting is read once.
 extern "C" void conker_stereo_sky_begin(uint8_t* rdram, recomp_context* ctx) {
@@ -267,6 +306,7 @@ extern "C" void conker_stereo_sky_begin(uint8_t* rdram, recomp_context* ctx) {
     }
 
     gpr dl = ctx->r4;
+    sky_log_begin = (uint32_t)dl;
     put_projection_group(rdram, dl, conker_stereo_sky_id, true, camera_interpolation_params);
     ctx->r4 = dl;
 }
@@ -279,5 +319,9 @@ extern "C" void conker_stereo_sky_end(uint8_t* rdram, recomp_context* ctx) {
 
     gpr dl = ctx->r2;
     put_projection_pop(rdram, dl);
+    static const bool skyLog = SDL_getenv("CONKER_SKY_LOG") != nullptr;
+    if (skyLog) {
+        sky_log_end(rdram, dl);
+    }
     ctx->r2 = dl;
 }
