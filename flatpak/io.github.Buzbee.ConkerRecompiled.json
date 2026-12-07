@@ -1,0 +1,68 @@
+{
+  "id": "io.github.Buzbee.ConkerRecompiled",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "47",
+  "sdk": "org.gnome.Sdk",
+  "command": "ConkerRecomp",
+  "finish-args": [
+    "--share=network",
+    "--share=ipc",
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--socket=pulseaudio",
+    "--device=all",
+    "--filesystem=host",
+    "--filesystem=/media",
+    "--filesystem=/run/media",
+    "--filesystem=/mnt"
+  ],
+  "modules": [
+    {
+      "name": "SDL2",
+      "buildsystem": "cmake-ninja",
+      "config-opts": [
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DSDL_STATIC=OFF",
+        "-DSDL_TEST=OFF",
+        "-DSDL_INSTALL_TESTS=OFF"
+      ],
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://github.com/libsdl-org/SDL/releases/download/release-2.30.9/SDL2-2.30.9.tar.gz",
+          "sha256": "24b574f71c87a763f50704bbb630cbe38298d544a1f890f099a4696b1d6beba4"
+        }
+      ],
+      "cleanup": ["/include", "/lib/cmake", "/lib/pkgconfig", "/share/aclocal", "/bin/sdl2-config"]
+    },
+    {
+      "name": "ConkerRecomp",
+      "buildsystem": "simple",
+      "build-commands": [
+        "install -Dm755 ConkerRecomp /app/bin/ConkerRecomp",
+        "mkdir -p /app/bin/assets && cp -r assets/. /app/bin/assets/",
+        "install -Dm644 LICENSE /app/share/licenses/${FLATPAK_ID}/LICENSE",
+        "install -Dm644 LICENSES.txt /app/share/licenses/${FLATPAK_ID}/LICENSES.txt",
+        "install -Dm644 LICENSE-GPL-3.0.txt /app/share/licenses/${FLATPAK_ID}/LICENSE-GPL-3.0.txt",
+        "install -Dm644 flatpak/icon.png /app/share/icons/hicolor/512x512/apps/${FLATPAK_ID}.png",
+        "install -Dm644 flatpak/${FLATPAK_ID}.desktop /app/share/applications/${FLATPAK_ID}.desktop",
+        "install -Dm644 flatpak/${FLATPAK_ID}.metainfo.xml /app/share/metainfo/${FLATPAK_ID}.metainfo.xml"
+      ],
+      "sources": [
+        {
+          "type": "dir",
+          "path": "../package/ConkerRecompiled"
+        },
+        {
+          "type": "dir",
+          "path": ".",
+          "dest": "flatpak",
+          "skip": ["*.json"]
+        }
+      ],
+      "build-options": {
+        "no-debuginfo": true
+      }
+    }
+  ]
+}

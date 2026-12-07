@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Conker's Bad Fur Day: Recompiled (3D)
+Comment=Conker's Bad Fur Day (US) recompiled for PC, with stereoscopic 3D
+Exec=ConkerRecomp
+Icon=io.github.Buzbee.ConkerRecompiled
+Terminal=false
+Type=Application
+Categories=Game;ActionGame;AdventureGame;
+StartupWMClass=ConkerRecomp
+Keywords=conker;bad fur day;recompiled;n64;rare;3d;stereoscopic;
+PrefersNonDefaultGPU=true

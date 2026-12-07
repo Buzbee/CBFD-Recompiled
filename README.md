@@ -132,9 +132,9 @@ side-by-side pair, to tell a weave problem apart from everything else.
 
 - Each eye renders the whole frame, so 3D costs about twice the GPU time of 2D.
   If it stutters, lower the resolution first.
-- 3D builds are Windows only for now. The code builds on Linux and macOS as the
-  regular port does (Leia SR is Windows only), but those builds haven't been
-  tried in 3D. On macOS, Auto Convergence keeps the slider's convergence.
+- Leia SR is Windows only. The Linux (and Flatpak) and macOS builds have the other
+  3D modes, but they have had less testing than Windows. On macOS, Auto
+  Convergence keeps the slider's convergence.
 
 **Tested** on an NVIDIA GeForce RTX 3080, on both D3D12 and Vulkan. **Not tested
 yet:** AMD and Intel graphics cards, and a real Leia SR panel. Reports are very
@@ -186,11 +186,11 @@ starting from the [Conker decompilation](https://github.com/mkst/conker). It run
 
 ## Download
 
-The 3D builds (Windows) are on [this repository's Releases page](https://github.com/agrofubris/conker-3d-stereo/releases).
-Ready-to-play builds of the regular port for Windows, Linux and macOS (Apple
-Silicon, macOS 15 or later) are on
+The 3D builds for Windows, Linux (a tarball and a Flatpak bundle) and macOS (Apple
+Silicon, macOS 15 or later) are on [this repository's Releases page](https://github.com/Buzbee/CBFD-Recompiled/releases).
+The regular port's builds are on
 [CBFD-Recompiled's Releases page](https://github.com/sciaschi/CBFD-Recompiled/releases).
-Unpack one anywhere, run `ConkerRecomp`, and pick your US ROM in the launcher the
+Unpack a package anywhere (or install the Flatpak with `flatpak install --user ConkerRecompiled-*.flatpak`), run `ConkerRecomp`, and pick your US ROM in the launcher the
 first time. The packages contain no game data: you still need your own ROM. The
 macOS app isn't signed with an Apple developer ID, so the first time, open it and
 then choose **Open Anyway** in System Settings > Privacy & Security. To build it

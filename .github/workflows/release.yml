@@ -177,6 +177,22 @@ jobs:
       - name: Upload to the release
         run: gh release upload "${{ needs.prepare.outputs.tag }}" package/*.tar.gz package/*-Mods.zip --repo "$GITHUB_REPOSITORY" --clobber
 
+      # The same Linux build as a Flatpak bundle, for Steam Deck and the desktops that prefer
+      # one. The game's code is recompiled from the ROM, which a Flatpak build can't have, so
+      # flatpak/ packs the executable built above instead of building from source.
+      - name: Build the Flatpak
+        run: |
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder appstream
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.gnome.Platform//47 org.gnome.Sdk//47
+          id=io.github.Buzbee.ConkerRecompiled
+          flatpak-builder --user --force-clean --repo=repo builddir "flatpak/$id.json"
+          flatpak build-bundle repo "package/ConkerRecompiled-${{ needs.prepare.outputs.tag }}.flatpak" "$id" \
+            --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
+
+      - name: Upload the Flatpak
+        run: gh release upload "${{ needs.prepare.outputs.tag }}" package/*.flatpak --repo "$GITHUB_REPOSITORY" --clobber
+
   macos:
     needs: prepare
     if: ${{ github.event_name != 'workflow_dispatch' || !inputs.windows_only }}

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.Buzbee.ConkerRecompiled</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Conker's Bad Fur Day: Recompiled (3D)</name>
+  <summary>Conker's Bad Fur Day (US) recompiled for PC, with stereoscopic 3D</summary>
+  <developer id="io.github.buzbee">
+    <name>Buzbee</name>
+  </developer>
+  <description>
+    <p>
+      The stereoscopic 3D edition of Conker's Bad Fur Day: Recompiled, a static recompilation of
+      the Nintendo 64 game that renders each eye with its own camera: side by side, top and bottom,
+      row, column and checkerboard interlaced, anaglyph, cross-eye, and Leia SR panels.
+    </p>
+    <p>
+      This package contains no game data. You need your own copy of the US ROM of Conker's Bad Fur
+      Day (N64), which the launcher asks for the first time you run it.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.Buzbee.ConkerRecompiled.desktop</launchable>
+  <url type="homepage">https://github.com/Buzbee/CBFD-Recompiled</url>
+  <url type="bugtracker">https://github.com/Buzbee/CBFD-Recompiled/issues</url>
+  <provides>
+    <binary>ConkerRecomp</binary>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>gamepad</control>
+  </supports>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.1.7-3d.1" date="2026-12-07"/>
+  </releases>
+</component>
