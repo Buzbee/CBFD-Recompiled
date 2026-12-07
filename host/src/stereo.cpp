@@ -42,6 +42,7 @@
 #include <filesystem>
 
 #include "librecomp/config.hpp"
+#include "librecomp/game.hpp"
 #include "recomp.h"
 #include "ultramodern/config.hpp"
 
