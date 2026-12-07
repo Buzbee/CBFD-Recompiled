@@ -182,7 +182,7 @@ jobs:
       # flatpak/ packs the executable built above instead of building from source.
       - name: Build the Flatpak
         run: |
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder appstream
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder appstream elfutils
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y flathub org.gnome.Platform//47 org.gnome.Sdk//47
           id=io.github.Buzbee.ConkerRecompiled
