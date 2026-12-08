@@ -302,8 +302,8 @@ static void sky_log_end(uint8_t* rdram, gpr end) {
             if (w0 & 0x04) {
                 projections++;
                 if (used < (int)sizeof(signature) - 80) {
-                    used += std::snprintf(signature + used, sizeof(signature) - used, " P[%.3f %.3f %.3f %.2f]",
-                        fixed(mtx, 0), fixed(mtx, 5), fixed(mtx, 10), fixed(mtx, 14));
+                    used += std::snprintf(signature + used, sizeof(signature) - used, " P[%.3f %.3f %.3f %.2f w%.3f]",
+                        fixed(mtx, 0), fixed(mtx, 5), fixed(mtx, 10), fixed(mtx, 14), fixed(mtx, 11));
                 }
             }
             else {

@@ -6359,7 +6359,7 @@ index e842dcc..75e14f8 100644
 +                    // clip x by a multiple of clip w instead (every column's w term goes into x), a constant
 +                    // screen shift whatever the projection is, with the sign the world's shear has.
 +                    const auto shearByW = [&](interop::float4x4 &matrix) {
-+                        const float wSign = (float(matrix[2][3]) < 0.0f) ? -1.0f : 1.0f;
++                        const float wSign = (std::getenv("CONKER_SKY_WSIGN_OLD") != nullptr) ? ((float(matrix[2][3]) < 0.0f) ? -1.0f : 1.0f) : -1.0f; // visible w is positive, whatever the matrix's rotation
 +                        const float shift = -eyeSign * p.stereoSeparation * conkerSkyShearFor(conkerSkyLayer) * wSign;
 +                        for (int r = 0; r < 4; r++) {
 +                            matrix[r][0] = float(matrix[r][0]) + shift * float(matrix[r][3]);
