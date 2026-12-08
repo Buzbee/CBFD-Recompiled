@@ -246,8 +246,8 @@ namespace conker {
         // Registers the texture pack content type and .rtz files with the mod loader, and has the mod
         // installer take .htc files.
         void register_type();
-        // gliden64_packs.cpp: unpacks each GLideN64 texture cache (.htc) in the mods folder not unpacked
-        // yet into a pack folder, on a thread of its own, and has the runtime open it.
+        // gliden64_packs.cpp: asks (prompts) about each GLideN64 texture pack (.htc or .hts) in the mods folder not converted
+        // yet, and converts it as chosen on worker threads, then has the runtime open it.
         void unpack_gliden64_packs();
         // gliden64_packs.cpp: on the main thread (update_gfx), shows the unpacking's progress, and once
         // it's done has the runtime open the packs.

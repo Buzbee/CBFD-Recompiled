@@ -585,12 +585,15 @@ Controls tab's **Hotkeys** binds it to another key or a button).
 GLideN64 texture packs (for Project64 and RetroArch) work too. Install the
 pack's `.htc` or `.hts` file the same way (**Install Mods** or dropped onto the Mods menu),
 or put it in the `mods` folder and start the game or press the Mods menu's
-refresh button: it's unpacked, once, into a pack folder beside it, with its
-progress shown (a large pack takes a minute or so), and turned on. It's then in
-the **Mods** menu, and listed in **Settings > Graphics > Texture Pack**. GLideN64 names each texture by a
-different hash than RT64 (Rice's), which the game's RT64 works out as each
-texture is loaded. Only packs stored as RGBA8 are unpacked (not those built with
-texture compression).
+refresh button. The game asks, with prompts the controller can use like the Mods
+menu: **Convert?** Yes or No; **Upscale the textures?** No upscale, 2x or 4x (4x is
+large: a big pack can take hours and many GB); **Output?** A texture pack folder
+(ready for the mods folder) or an RT64 texture pack file (`.rtz`). The conversion
+shows its progress and the pack is then turned on, and in the **Mods** menu and
+**Settings > Graphics > Texture Pack**. A No is remembered (until the file changes).
+GLideN64 names each texture by a different hash than RT64 (Rice's), which the
+game's RT64 works out as each texture is loaded. RGBA8, 16-bit and S3TC
+(compressed) packs are converted.
 
 [`tools/texture_packs/gliden64_to_rt64.py`](tools/texture_packs/gliden64_to_rt64.py)
 makes a `.rtz` from a GLideN64 pack (a `.htc`, or a folder of
