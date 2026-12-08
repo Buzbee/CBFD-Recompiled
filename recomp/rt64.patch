@@ -3153,7 +3153,7 @@ index 1da2550..0ae591e 100644
  #include "common/rt64_math.h"
  #include "gbi/rt64_f3d.h"
  #include "shared/rt64_rsp_fog.h"
-@@ -56,12 +64,17 @@ namespace RT64 {
+@@ -56,12 +64,19 @@ namespace RT64 {
          lights.fill({});
          segments.fill(0);
          viewportStack[0] = {};
@@ -3165,9 +3165,11 @@ index 1da2550..0ae591e 100644
          clipRatios[3] = -1;
          textureState = {};
          curViewProjIndex = 0;
-+        skyCloudBaseIndex = UINT32_MAX;
-+        skyCloudIndex = UINT32_MAX;
-+        skyCloudWorkload = -1;
++        for (int k = 0; k < 2; k++) {
++            skySplitBaseIndex[k] = UINT32_MAX;
++            skySplitIndex[k] = UINT32_MAX;
++            skySplitWorkload[k] = -1;
++        }
          curTransformIndex = 0;
          curFogIndex = 0;
          curLightIndex = 0;
@@ -3556,7 +3558,7 @@ index 1da2550..0ae591e 100644
              viewportStackSize++;
          }
      }
-@@ -1067,9 +1364,105 @@ namespace RT64 {
+@@ -1067,9 +1364,109 @@ namespace RT64 {
          Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
          FramebufferPair &fbPair = workload.fbPairs[workload.currentFramebufferPairIndex()];
          const Projection::Type projType = getCurrentProjectionType();
@@ -3577,6 +3579,7 @@ index 1da2550..0ae591e 100644
 +            if (skySplit && (curViewProjIndex < workload.drawData.viewProjTransformGroups.size())) {
 +                constexpr uint32_t skyId = 0x434B0002;
 +                constexpr uint32_t skyCloudId = 0x434B0003;
++                constexpr uint32_t skyFarId = 0x434B0004;
 +                static const uint32_t cloudBlend = []() {
 +                    const char *env = std::getenv("CONKER_SKY_CLOUD_BLEND");
 +                    return (env != nullptr) ? uint32_t(std::strtoul(env, nullptr, 16)) : 0x04D1U;
@@ -3609,34 +3612,37 @@ index 1da2550..0ae591e 100644
 +                    }
 +                }
 +
-+                if ((baseGroup.matrixId == skyId) || (baseGroup.matrixId == skyCloudId) || (stackGroupId == skyId) || (stackGroupId == skyCloudId)) {
++                if ((baseGroup.matrixId == skyId) || (baseGroup.matrixId == skyCloudId) || (baseGroup.matrixId == skyFarId) ||
++                    (stackGroupId == skyId) || (stackGroupId == skyCloudId) || (stackGroupId == skyFarId)) {
 +                    skyFamily = true;
 +                    const uint32_t blender = (state->rdp->otherMode.L >> 16) & 0xFFFFU;
-+                    // CONKER_SKY_FAR_MODE: the low half (hex) of the other mode of the backdrop's far scenery, which goes with the
-+                    // clouds, further back than the rest (2078 by default, 0 for none): the castle's.
++                    // CONKER_SKY_FAR_MODE: the low half (hex) of the other mode of the backdrop's far scenery, which gets a group
++                    // of its own, a layer of its own (2078 by default, 0 for none): the castle's.
 +                    static const uint32_t farMode = []() {
 +                        const char *env = std::getenv("CONKER_SKY_FAR_MODE");
 +                        return (env != nullptr) ? uint32_t(std::strtoul(env, nullptr, 16)) : 0x2078U;
 +                    }();
-+                    if ((blender == cloudBlend) || ((farMode != 0) && ((state->rdp->otherMode.L & 0xFFFFU) == farMode))) {
-+                        const bool cached = (skyCloudWorkload == workloadCursor) && (skyCloudBaseIndex == curViewProjIndex) &&
-+                            (skyCloudIndex < drawData.viewTransforms.size());
++                    // 0: the clouds, 1: the far scenery, -1: the rest of the backdrop.
++                    const int kind = (blender == cloudBlend) ? 0 : (((farMode != 0) && ((state->rdp->otherMode.L & 0xFFFFU) == farMode)) ? 1 : -1);
++                    if (kind >= 0) {
++                        const bool cached = (skySplitWorkload[kind] == workloadCursor) && (skySplitBaseIndex[kind] == curViewProjIndex) &&
++                            (skySplitIndex[kind] < drawData.viewTransforms.size());
 +                        if (!cached) {
 +                            const uint32_t base = curViewProjIndex;
 +                            if (splitLog) {
-+                                std::fprintf(conkerSkyLogStream(), "[RT64] sky split: cloud transform made from index %u\n", base);
++                                std::fprintf(conkerSkyLogStream(), "[RT64] sky split: %s transform made from index %u\n", (kind == 0) ? "cloud" : "far scenery", base);
 +                            }
 +
-+                            skyCloudIndex = uint32_t(drawData.viewTransforms.size());
-+                            skyCloudBaseIndex = base;
-+                            skyCloudWorkload = workloadCursor;
++                            skySplitIndex[kind] = uint32_t(drawData.viewTransforms.size());
++                            skySplitBaseIndex[kind] = base;
++                            skySplitWorkload[kind] = workloadCursor;
 +                            drawData.viewTransforms.emplace_back(drawData.viewTransforms[base]);
 +                            drawData.projTransforms.emplace_back(drawData.projTransforms[base]);
 +                            drawData.viewProjTransforms.emplace_back(drawData.viewProjTransforms[base]);
-+                            TransformGroup cloudGroup = baseGroup;
-+                            cloudGroup.matrixId = skyCloudId;
++                            TransformGroup splitGroup = baseGroup;
++                            splitGroup.matrixId = (kind == 0) ? skyCloudId : skyFarId;
 +                            drawData.viewProjTransformGroups.emplace_back(uint32_t(drawData.transformGroups.size()));
-+                            drawData.transformGroups.emplace_back(cloudGroup);
++                            drawData.transformGroups.emplace_back(splitGroup);
 +                            drawData.rspViewports.emplace_back(drawData.rspViewports[base]);
 +                            drawData.viewportOrigins.emplace_back(drawData.viewportOrigins[base]);
 +                            drawData.viewportFocusXScales.emplace_back(drawData.viewportFocusXScales[base]);
@@ -3646,7 +3652,7 @@ index 1da2550..0ae591e 100644
 +                            }
 +                        }
 +
-+                        drawViewProjIndex = skyCloudIndex;
++                        drawViewProjIndex = skySplitIndex[kind];
 +                    }
 +                }
 +            }
@@ -3711,11 +3717,11 @@ index 61bb3b1..1adff33 100644
          std::array<uint32_t, RSP_EXTENDED_STACK_SIZE> projectionMatrixPhysicalAddressStack;
          int projectionMatrixStackSize;
          uint16_t curViewProjIndex;
-+        // Conker: the transform made for the backdrop's cloud draws out of the one at skyCloudBaseIndex
-+        // (see drawIndexedTri), and the workload it was made in.
-+        uint32_t skyCloudBaseIndex;
-+        uint32_t skyCloudIndex;
-+        int skyCloudWorkload;
++        // Conker: the transforms made for the backdrop's cloud draws (0) and far scenery (1) out of the one at
++        // skySplitBaseIndex (see drawIndexedTri), and the workload they were made in.
++        uint32_t skySplitBaseIndex[2];
++        uint32_t skySplitIndex[2];
++        int skySplitWorkload[2];
          uint16_t curTransformIndex;
          uint16_t curFogIndex;
          uint16_t curLightIndex;
@@ -5918,7 +5924,7 @@ diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projecti
 index e842dcc..75e14f8 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
-@@ -4,17 +4,134 @@
+@@ -4,17 +4,136 @@
  
  #include "rt64_projection_processor.h"
  
@@ -5951,6 +5957,8 @@ index e842dcc..75e14f8 100644
 +    constexpr uint32_t conkerStereoSkyMatrixId = 0x434B0002;
 +    // The backdrop's translucent cloud draws, when CONKER_SKY_SPLIT puts them in a group of their own.
 +    constexpr uint32_t conkerStereoSkyCloudMatrixId = 0x434B0003;
++    // The backdrop's far scenery (CONKER_SKY_FAR_MODE), a layer of its own.
++    constexpr uint32_t conkerStereoSkyFarMatrixId = 0x434B0004;
 +    constexpr float conkerSkyEyeOffsetDefault = 0.0f;
 +    // How much of the separation shear the sky gets (1 is the far field's disparity, behind the
 +    // screen; 0 is on the screen plane). CONKER_SKY_SHEAR overrides the default.
@@ -5997,7 +6005,7 @@ index e842dcc..75e14f8 100644
 +                return conkerSkyShear();
 +            }
 +
-+            return (layer >= 1) ? -1.5f : -1.0f;
++            return (layer >= 2) ? -2.0f : ((layer == 1) ? -1.5f : -1.0f);
 +        }
 +
 +        return shears[std::min<size_t>(size_t(std::max(layer, 0)), shears.size() - 1)];
@@ -6186,7 +6194,7 @@ index e842dcc..75e14f8 100644
              interop::float4x4 &viewMatrix = drawData.modViewTransforms[proj.transformsIndex];
              interop::float4x4 &projMatrix = drawData.modProjTransforms[proj.transformsIndex];
              interop::float4x4 &viewProjMatrix = drawData.modViewProjTransforms[proj.transformsIndex];
-@@ -112,17 +319,98 @@ namespace RT64 {
+@@ -112,17 +319,99 @@ namespace RT64 {
                  projMatrix = workload.debuggerCamera.projMatrix;
              }
  
@@ -6228,9 +6236,10 @@ index e842dcc..75e14f8 100644
 +
 +            // Conker: a camera cut shows the new shot on every in-between frame, not a blend
 +            // of the two shots' cameras.
-+            const bool conkerSkyProjection = (curProjGroup.matrixId == conkerStereoSkyMatrixId) || (curProjGroup.matrixId == conkerStereoSkyCloudMatrixId);
-+            // The backdrop's layers: 0 is all of it but the clouds, 1 is the clouds (when split).
-+            const int conkerSkyLayer = (curProjGroup.matrixId == conkerStereoSkyCloudMatrixId) ? 1 : 0;
++            const bool conkerSkyProjection = (curProjGroup.matrixId == conkerStereoSkyMatrixId) || (curProjGroup.matrixId == conkerStereoSkyCloudMatrixId) ||
++                (curProjGroup.matrixId == conkerStereoSkyFarMatrixId);
++            // The backdrop's layers: 0 is all of it but the clouds and far scenery, 1 is the clouds, 2 the far scenery (when split).
++            const int conkerSkyLayer = (curProjGroup.matrixId == conkerStereoSkyCloudMatrixId) ? 1 : ((curProjGroup.matrixId == conkerStereoSkyFarMatrixId) ? 2 : 0);
 +            // CONKER_SKY_LOG: the backdrop's projections as the renderer sees them (the first few
 +            // of them), and a sample of the other projections' ids and types.
 +            {
