@@ -6000,12 +6000,12 @@ index e842dcc..75e14f8 100644
 +
 +        if (shears.empty()) {
 +            // Without CONKER_SKY_SHEARS: CONKER_SKY_SHEAR for every layer if it is set, else the defaults, the
-+            // backdrop at -1 and the clouds a little further, at -1.5.
++            // backdrop at -1, the clouds further, at -2, and the far scenery at -1.5.
 +            if (std::getenv("CONKER_SKY_SHEAR") != nullptr) {
 +                return conkerSkyShear();
 +            }
 +
-+            return (layer >= 2) ? -2.0f : ((layer == 1) ? -1.5f : -1.0f);
++            return (layer >= 2) ? -1.5f : ((layer == 1) ? -2.0f : -1.0f);
 +        }
 +
 +        return shears[std::min<size_t>(size_t(std::max(layer, 0)), shears.size() - 1)];
