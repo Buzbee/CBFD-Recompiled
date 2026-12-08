@@ -593,7 +593,9 @@ shows its progress and the pack is then turned on, and in the **Mods** menu and
 **Settings > Graphics > Texture Pack**. A No is remembered (until the file changes).
 GLideN64 names each texture by a different hash than RT64 (Rice's), which the
 game's RT64 works out as each texture is loaded. RGBA8, 16-bit and S3TC
-(compressed) packs are converted.
+(compressed) packs are converted, and older packs (Glide64, early GLideN64) too: they don't
+record each texture's N64 format, so a texture is written under each name it could
+have, which makes the converted pack larger.
 
 [`tools/texture_packs/gliden64_to_rt64.py`](tools/texture_packs/gliden64_to_rt64.py)
 makes a `.rtz` from a GLideN64 pack (a `.htc`, or a folder of

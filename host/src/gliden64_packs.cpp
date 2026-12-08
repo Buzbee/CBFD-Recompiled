@@ -16,7 +16,8 @@
 //
 // The .htc format (GLideN64, src/GLideNHQ/TxCache.cpp, TxMemoryCache): a gzip stream of an int32
 // version (0x08000000; older caches, without the textures' N64 format and size, start with the config
-// instead and aren't converted), an int32 config, then per texture: uint64 checksum (low word the
+// instead, and have no version or format: each texture is then written under every format and size it
+// could have, as the name has them, and RT64 uses the one that matches, so such a pack is larger), an int32 config, then per texture: uint64 checksum (low word the
 // texture's Rice CRC, high word its palette's), uint32 width and height, uint32 GL format (bit 31: the
 // data is zlib-compressed), uint16 GL texture format, uint16 GL pixel type, uint8 is_hires, uint16 N64
 // format (low byte) and size (high byte), uint32 data size, then the data. RGBA8, RGB8, 4444, 5551, 565
@@ -24,7 +25,7 @@
 // packs to a database-based pack instead, from textures dumped while playing.
 //
 // GLideN64's texture storage (.hts, TxFileStorage) holds the same textures, read as they're needed: not
-// gzipped. An int32 version (the same; older storages start with the config and aren't converted), an
+// gzipped. An int32 version (the same; older storages start with the config, as above), an
 // int32 config, an int64 offset of the index; the textures as the .htc's, without their checksums; then,
 // at the offset, the index: an int32 count, and per texture its uint64 checksum and an int64 whose low 48
 // bits are its offset.
@@ -639,13 +640,20 @@ namespace {
             finish();
         }
 
-        void submit(std::string name, uint32_t width, uint32_t height, std::vector<uint8_t>&& rgba) {
+        // The same picture under each of the names (several when an old pack's format has to be guessed).
+        void submit(std::vector<std::string> names, uint32_t width, uint32_t height, std::vector<uint8_t>&& rgba) {
             std::unique_lock lock(mutex);
-            if (!seen.insert(name).second) {
-                return; // a name already used: the first one is kept
+            std::vector<std::string> fresh;
+            for (std::string& name : names) {
+                if (seen.insert(name).second) { // a name already used: the first one is kept
+                    fresh.push_back(std::move(name));
+                }
+            }
+            if (fresh.empty()) {
+                return;
             }
             space.wait(lock, [this] { return jobs.size() < capacity; });
-            jobs.push_back({ std::move(name), width, height, std::move(rgba) });
+            jobs.push_back({ std::move(fresh), width, height, std::move(rgba) });
             ready.notify_one();
         }
 
@@ -669,7 +677,7 @@ namespace {
 
     private:
         struct Job {
-            std::string name;
+            std::vector<std::string> names;
             uint32_t width, height;
             std::vector<uint8_t> rgba;
         };
@@ -694,8 +702,14 @@ namespace {
                     height *= scale;
                 }
                 const std::vector<uint8_t> png = encode_png(width, height, job.rgba.data());
-                if (!png.empty() && sink.add(job.name, png)) {
-                    written_count++;
+                if (!png.empty()) {
+                    bool all = true;
+                    for (const std::string& name : job.names) {
+                        all = sink.add(name, png) && all;
+                    }
+                    if (all) {
+                        written_count++;
+                    }
                 }
             }
         }
@@ -714,28 +728,54 @@ namespace {
 
     // One texture of a pack, decoded and given to the converter under its Rice name. False if it's skipped
     // (a format this can't read, or its data isn't what its header says).
-    bool queue_texture(Converter& converter, uint64_t checksum, const TextureHeader& header, const std::vector<uint8_t>& data) {
+    bool queue_texture(Converter& converter, uint64_t checksum, const TextureHeader& header, const std::vector<uint8_t>& data, bool has_format) {
         std::vector<uint8_t> rgba;
         if (!decode_texture(header, data, rgba)) {
             return false;
         }
         const uint32_t crc = uint32_t(checksum), palette = uint32_t(checksum >> 32);
-        char name[128];
-        if (palette != 0) {
-            std::snprintf(name, sizeof(name), "%s#%08X#%d#%d#%08X_all.png", rom_name, crc, header.formatsize & 0xFF, header.formatsize >> 8, palette);
+        auto name_for = [&](int format, int size) {
+            char name[128];
+            if (palette != 0) {
+                std::snprintf(name, sizeof(name), "%s#%08X#%d#%d#%08X_all.png", rom_name, crc, format, size, palette);
+            }
+            else {
+                std::snprintf(name, sizeof(name), "%s#%08X#%d#%d_all.png", rom_name, crc, format, size);
+            }
+            return std::string(name);
+        };
+        std::vector<std::string> names;
+        if (has_format) {
+            names.push_back(name_for(header.formatsize & 0xFF, header.formatsize >> 8));
         }
         else {
-            std::snprintf(name, sizeof(name), "%s#%08X#%d#%d_all.png", rom_name, crc, header.formatsize & 0xFF, header.formatsize >> 8);
+            // An older cache doesn't record the N64 format and size, which are part of the name: the
+            // picture is written under each one it could have (RT64 uses the one that matches).
+            static const int plain[][2] = { { 0, 2 }, { 0, 3 }, { 3, 0 }, { 3, 1 }, { 3, 2 }, { 4, 0 }, { 4, 1 } };
+            static const int paletted[][2] = { { 2, 0 }, { 2, 1 } };
+            if (palette != 0) {
+                for (const auto& fs : paletted) {
+                    names.push_back(name_for(fs[0], fs[1]));
+                }
+            }
+            else {
+                for (const auto& fs : plain) {
+                    names.push_back(name_for(fs[0], fs[1]));
+                }
+            }
         }
-        converter.submit(name, header.width, header.height, std::move(rgba));
+        converter.submit(std::move(names), header.width, header.height, std::move(rgba));
         return true;
     }
 
     template <typename Reader>
-    bool read_texture_header(Reader& reader, TextureHeader& header) {
-        return reader.read_value(header.width) && reader.read_value(header.height) && reader.read_value(header.gl_format) &&
-            reader.read_value(header.texture_format) && reader.read_value(header.pixel_type) && reader.read_value(header.is_hires) &&
-            reader.read_value(header.formatsize) && reader.read_value(header.data_size);
+    bool read_texture_header(Reader& reader, TextureHeader& header, bool has_format) {
+        if (!(reader.read_value(header.width) && reader.read_value(header.height) && reader.read_value(header.gl_format) &&
+            reader.read_value(header.texture_format) && reader.read_value(header.pixel_type) && reader.read_value(header.is_hires))) {
+            return false;
+        }
+        header.formatsize = 0;
+        return (!has_format || reader.read_value(header.formatsize)) && reader.read_value(header.data_size);
     }
 
     // A plain file, read as the gzip reader is, for the .hts.
@@ -764,7 +804,12 @@ namespace {
         const uint64_t total = std::max<uint64_t>(std::filesystem::file_size(htc, ec), 1);
         GzipReader reader(htc);
         int32_t version = 0, config = 0;
-        if (!reader.read_value(version) || version != htc_version || !reader.read_value(config)) {
+        // The new format starts with its version; an older cache starts with its config instead.
+        if (!reader.read_value(version)) {
+            return false;
+        }
+        const bool has_format = version == htc_version;
+        if (has_format && !reader.read_value(config)) {
             return false;
         }
         std::vector<uint8_t> data;
@@ -772,14 +817,14 @@ namespace {
             progress(int(std::min<uint64_t>(reader.bytes_read() * 100 / total, 100)));
             uint64_t checksum = 0;
             TextureHeader header;
-            if (!reader.read_value(checksum) || !read_texture_header(reader, header)) {
+            if (!reader.read_value(checksum) || !read_texture_header(reader, header, has_format)) {
                 break;
             }
             data.resize(header.data_size);
             if (!reader.read(data.data(), data.size())) {
                 break;
             }
-            if (queue_texture(converter, checksum, header, data)) {
+            if (queue_texture(converter, checksum, header, data, has_format)) {
                 written++;
             }
             else {
@@ -801,8 +846,11 @@ namespace {
         FileReader reader(hts);
         int32_t version = 0, config = 0;
         int64_t index_offset = 0;
-        if (!reader.read_value(version) || version != htc_version || !reader.read_value(config) || !reader.read_value(index_offset) ||
-            index_offset <= 0 || (uint64_t)index_offset >= file_size || !reader.seek((uint64_t)index_offset)) {
+        if (!reader.read_value(version)) {
+            return false;
+        }
+        const bool has_format = version == htc_version;
+        if ((has_format && !reader.read_value(config)) || !reader.read_value(index_offset) || index_offset <= 0 || (uint64_t)index_offset >= file_size || !reader.seek((uint64_t)index_offset)) {
             return false;
         }
         int32_t count = 0;
@@ -827,7 +875,7 @@ namespace {
             progress(int(i * 100 / entries.size()));
             const uint64_t checksum = entries[i].first, offset = entries[i].second;
             TextureHeader header;
-            if (offset >= file_size || !reader.seek(offset) || !read_texture_header(reader, header) ||
+            if (offset >= file_size || !reader.seek(offset) || !read_texture_header(reader, header, has_format) ||
                 header.data_size > file_size - offset) {
                 skipped++;
                 continue;
@@ -837,7 +885,7 @@ namespace {
                 skipped++;
                 continue;
             }
-            if (queue_texture(converter, checksum, header, data)) {
+            if (queue_texture(converter, checksum, header, data, has_format)) {
                 written++;
             }
             else {
@@ -891,7 +939,7 @@ namespace {
             converter.finish();
         }
         if (!readable) {
-            std::fprintf(stderr, "[texture packs] %s: not a GLideN64 texture pack this can convert (an older one, or not a .htc or .hts)\\n",
+            std::fprintf(stderr, "[texture packs] %s: not a GLideN64 texture pack this can convert (not a .htc or .hts)\\n",
                 utf8(htc.filename()).c_str());
             if (zip != nullptr) {
                 zip->finish();
@@ -1089,7 +1137,7 @@ namespace {
             }
             errors.clear();
             recompui::open_info_prompt("Texture Pack", list + " couldn't be converted: it isn't a GLideN64 texture "
-                "cache (.htc) or storage (.hts) of a recent GLideN64 version, or it's damaged.", "OK", {}, recompui::ButtonStyle::Tertiary);
+                "cache (.htc) or storage (.hts), or it's damaged.", "OK", {}, recompui::ButtonStyle::Tertiary);
         }
     }
 }
