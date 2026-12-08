@@ -257,15 +257,20 @@ static bool sky_at_infinity() {
     return enabled;
 }
 
-// CONKER_SKY_LOG=1: conker_sky_log.txt beside the settings, a line each time the backdrop routine
+// CONKER_SKY_LOG=1: conker_sky_yaw.txt beside the settings, a line each time the backdrop routine
 // finishes and its output (how many display list bytes it wrote) or the camera's yaw changes by a degree,
 // else every 60th call: to see whether the backdrop draws something at some angles and not others.
 static uint32_t sky_log_begin = 0;
 
 static void sky_log_end(uint8_t* rdram, gpr end) {
-    static FILE* file = std::fopen((recomp::get_config_path() / "conker_sky_log.txt").string().c_str(), "w");
+    static FILE* file = std::fopen((recomp::get_config_path() / "conker_sky_yaw.txt").string().c_str(), "w");
     if (file == nullptr) {
         return;
+    }
+    static bool header = false;
+    if (!header) {
+        header = true;
+        std::fprintf(file, "sky yaw log (debug build)\n");
     }
     const uint32_t camera_index = (uint32_t)MEM_W(0, (gpr)(int32_t)0x80082FA4); // D_80082FA4
     const gpr view = (gpr)(int32_t)(0x800D9C10 + camera_index * 0x40);
