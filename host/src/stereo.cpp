@@ -285,11 +285,46 @@ static void sky_log_end(uint8_t* rdram, gpr end) {
     const float yaw = std::atan2(fx, fz) * 57.29578f;
     const float pitch = std::asin(std::fmax(-1.0f, std::fmin(1.0f, fy))) * 57.29578f;
     const uint32_t bytes = (uint32_t)end - sky_log_begin;
+    // What the routine wrote: its matrix loads (G_MTX, 0xDA: projection if flag 0x04 is set) and triangles
+    // (0x05 and 0x06), and each projection's x, y and z scales and z translation (fixed point, 16.16).
+    auto fixed = [&](gpr mtx, int index) {
+        const int32_t value = ((int32_t)MEM_H(index * 2, mtx) << 16) | (int32_t)MEM_HU(0x20 + index * 2, mtx);
+        return (float)value / 65536.0f;
+    };
+    char signature[512];
+    int used = 0, projections = 0, models = 0, tris = 0, others = 0;
+    signature[0] = 0;
+    for (gpr cmd = (gpr)(int32_t)sky_log_begin; cmd < end && (uint32_t)(cmd - sky_log_begin) < 0x10000; cmd += 8) {
+        const uint32_t w0 = (uint32_t)MEM_W(0, cmd), w1 = (uint32_t)MEM_W(4, cmd);
+        const uint32_t op = w0 >> 24;
+        if (op == 0xDA && (w1 >> 28) == 0x8) {
+            const gpr mtx = (gpr)(int32_t)w1;
+            if (w0 & 0x04) {
+                projections++;
+                if (used < (int)sizeof(signature) - 80) {
+                    used += std::snprintf(signature + used, sizeof(signature) - used, " P[%.3f %.3f %.3f %.2f]",
+                        fixed(mtx, 0), fixed(mtx, 5), fixed(mtx, 10), fixed(mtx, 14));
+                }
+            }
+            else {
+                models++;
+            }
+        }
+        else if (op == 0x05 || op == 0x06) {
+            tris++;
+        }
+        else if (op == 0xDE) {
+            others++;
+        }
+    }
     static uint32_t last_bytes = 0;
     static int last_yaw = 1000, calls = 0;
     const int yaw_degrees = (int)std::floor(yaw);
-    if (bytes != last_bytes || yaw_degrees != last_yaw || (calls % 60) == 0) {
-        std::fprintf(file, "call %d: yaw %.1f pitch %.1f camera %u wrote %u bytes\n", calls, yaw, pitch, camera_index, bytes);
+    static char last_signature[512] = {};
+    const bool signature_changed = std::strcmp(signature, last_signature) != 0;
+    if (bytes != last_bytes || yaw_degrees != last_yaw || signature_changed || (calls % 60) == 0) {
+        std::memcpy(last_signature, signature, sizeof(last_signature));
+        std::fprintf(file, "call %d: yaw %.1f pitch %.1f camera %u wrote %u bytes proj %d model %d tri %d dl %d%s\n", calls, yaw, pitch, camera_index, bytes, projections, models, tris, others, signature);
         std::fflush(file);
         last_bytes = bytes;
         last_yaw = yaw_degrees;
