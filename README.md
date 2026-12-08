@@ -111,7 +111,8 @@ The sky is hand-drawn 2D art, so it is kept in the background rather than given
 real depth: the backdrop sits as one static picture behind the world and the
 translucent cloud layer drifts slightly in front of it. Experimental variables
 (set before launching): `CONKER_SKY_INFINITY=off` turns the whole treatment off,
-`CONKER_SKY_SHEARS=a,b` sets the backdrop and cloud shear (default `-1,-1.5`),
+`CONKER_SKY_SHEARS=a,b,c` sets the shear of the backdrop, the clouds and the far scenery (the castle's layer; default `-1,-2,-1.5`),
+`CONKER_SKY_FAR_MODE=0` keeps the far scenery on the backdrop's layer,
 `CONKER_SKY_SPLIT=0` keeps the clouds on the backdrop's layer,
 `CONKER_SKY_EYE_OFFSET` adds eye separation to the sky (default 0), and
 `CONKER_SKY_LOG=1` writes `conker_sky_log.txt` for debugging.
