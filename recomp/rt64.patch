@@ -3556,7 +3556,7 @@ index 1da2550..0ae591e 100644
              viewportStackSize++;
          }
      }
-@@ -1067,9 +1364,99 @@ namespace RT64 {
+@@ -1067,9 +1364,105 @@ namespace RT64 {
          Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
          FramebufferPair &fbPair = workload.fbPairs[workload.currentFramebufferPairIndex()];
          const Projection::Type projType = getCurrentProjectionType();
@@ -3612,7 +3612,13 @@ index 1da2550..0ae591e 100644
 +                if ((baseGroup.matrixId == skyId) || (baseGroup.matrixId == skyCloudId) || (stackGroupId == skyId) || (stackGroupId == skyCloudId)) {
 +                    skyFamily = true;
 +                    const uint32_t blender = (state->rdp->otherMode.L >> 16) & 0xFFFFU;
-+                    if (blender == cloudBlend) {
++                    // CONKER_SKY_FAR_MODE: the low half (hex) of the other mode of the backdrop's far scenery, which goes with the
++                    // clouds, further back than the rest (2078 by default, 0 for none): the castle's.
++                    static const uint32_t farMode = []() {
++                        const char *env = std::getenv("CONKER_SKY_FAR_MODE");
++                        return (env != nullptr) ? uint32_t(std::strtoul(env, nullptr, 16)) : 0x2078U;
++                    }();
++                    if ((blender == cloudBlend) || ((farMode != 0) && ((state->rdp->otherMode.L & 0xFFFFU) == farMode))) {
 +                        const bool cached = (skyCloudWorkload == workloadCursor) && (skyCloudBaseIndex == curViewProjIndex) &&
 +                            (skyCloudIndex < drawData.viewTransforms.size());
 +                        if (!cached) {
