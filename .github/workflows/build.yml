@@ -88,8 +88,11 @@ jobs:
         run: |
           curl -fsSL --retry 3 -o ccache.zip https://github.com/ccache/ccache/releases/download/v4.14.1/ccache-4.14.1-windows-x86_64.zip
           echo "6219f3865ca59aec41ee4b678df171d5d35855ecb2b6dbbbd20690b3a68af7b4  ccache.zip" | sha256sum -c -
-          unzip -q -j ccache.zip '*/ccache.exe' -d ccache-bin
-          rm ccache.zip
+          # The runner's bash has no unzip: PowerShell unpacks it.
+          powershell -NoProfile -Command "Expand-Archive -Path ccache.zip -DestinationPath ccache-extract -Force"
+          mkdir -p ccache-bin
+          cp ccache-extract/*/ccache.exe ccache-bin/
+          rm -rf ccache.zip ccache-extract
           echo "$GITHUB_WORKSPACE\\ccache-bin" >> "$GITHUB_PATH"
 
       # The debug information goes in each object (/Z7) rather than a shared PDB (/Zi), which
