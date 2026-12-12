@@ -89,6 +89,12 @@ namespace {
         if (width <= 0 || height <= 0) {
             return 1.0f;
         }
+        // Full side by side gives each eye half of the window, and RT64 draws the picture at that half's shape
+        // (rt64.patch): everything here that goes by how far the screen reaches past the 4:3 frame goes by the
+        // half, or a HUD piece moved out to a 32:9 window's edge lands past the 16:9 picture each eye shows.
+        if (ultramodern::renderer::get_graphics_config().stereo_mode_option == ultramodern::renderer::StereoMode::SideBySideFull) {
+            width /= 2;
+        }
         return std::max(1.0f, (float)width / (float)height / (4.0f / 3.0f));
     }
 
