@@ -10,11 +10,11 @@
 #include <string>
 #include <vector>
 
-#include <SDL.h>
-
 #include "librecomp/game.hpp"
 #include "ultramodern/input.hpp"
 #include "ultramodern/renderer_context.hpp"
+
+struct SDL_Window;
 
 namespace recomp::config {
     class Config;
