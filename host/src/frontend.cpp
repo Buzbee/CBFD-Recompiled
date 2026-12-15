@@ -271,6 +271,7 @@ namespace {
         conker::texture_packs::update_unpacking();
         conker::fps_counter::update();
         conker::notices::update();
+        conker::monitor::poll(window);
         conker::log_file::check();
 #if defined(CONKER_NETPLAY)
         conker::netplay_menu::update();

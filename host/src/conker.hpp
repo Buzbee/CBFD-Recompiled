@@ -14,6 +14,8 @@
 #include "ultramodern/input.hpp"
 #include "ultramodern/renderer_context.hpp"
 
+struct SDL_Window;
+
 namespace recomp::config {
     class Config;
 }
@@ -504,6 +506,14 @@ namespace conker {
         // Whether stdout and stderr go to conker.log: a file players post with bug reports, so nothing that
         // lets someone in (a join or room code) or says where a player is (an address) is printed then.
         bool active();
+    }
+    namespace monitor {
+        // Adds the Monitor option to the graphics tab: which monitor the window opens and goes fullscreen on (0 leaves
+        // it to the system, 1 is the main monitor, 2 the next, and a number past the last means the last).
+        void add_options(recomp::config::Config& config);
+        // On the main thread (update_gfx): moves the window to that monitor when the applied value changes, and for
+        // the first seconds, so a saved choice takes effect at start.
+        void poll(SDL_Window* window);
     }
     namespace notices {
         // From any thread. With replace, it's shown at once in place of what's shown (and of an earlier one to

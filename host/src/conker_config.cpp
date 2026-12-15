@@ -265,6 +265,7 @@ void conker::init_config() {
     recomp::config::Config& graphics_config = recompui::config::create_graphics_tab();
     add_graphics_options(graphics_config);
     conker::texture_packs::add_options(graphics_config);
+    conker::monitor::add_options(graphics_config);
 
     set_control_descriptions();
     add_control_presets();
