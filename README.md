@@ -598,6 +598,11 @@ game's RT64 works out as each texture is loaded. RGBA8, 16-bit and S3TC
 record each texture's N64 format, so a texture is written under each name it could
 have, which makes the converted pack larger.
 
+A Rice-named pack (`.rtz` or a folder with an `rt64.json` whose auto path is Rice) can also name a texture
+by its CRC alone, with `any` for its format and size: `NAME#<crc>#any#any_all.png`, or
+`NAME#<crc>#any#any#<palette crc>_all.png` for one with a palette, as the PS5 port's packs do. A texture's exact
+name (with its format and size) is tried first, then that one.
+
 [`tools/texture_packs/gliden64_to_rt64.py`](tools/texture_packs/gliden64_to_rt64.py)
 makes a `.rtz` from a GLideN64 pack (a `.htc`, or a folder of
 `...#crc#format#size_all.png` files) to share:

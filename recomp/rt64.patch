@@ -7078,7 +7078,7 @@ index 0848f3e..b99178d 100644
      }
  
      bool TextureCache::useTexture(uint64_t hash, uint64_t submissionFrame, uint32_t &textureIndex, interop::float2 &textureScale, interop::float3 &textureDimensions, bool &textureReplaced, bool &hasMipmaps, bool &shiftedByHalf) {
-@@ -1394,6 +1416,56 @@ namespace RT64 {
+@@ -1394,6 +1416,79 @@ namespace RT64 {
          return true;
      }
  
@@ -7117,6 +7117,29 @@ index 0848f3e..b99178d 100644
 +                        break;
 +                    }
 +                }
++                // A name with "any" for its format and size (a pack matched by the textures' CRCs alone, as the PS5 port's
++                // are) comes after the exact names: crc#any#any, and crc#any#any#palette crc for a texture with a palette.
++                for (const std::string &riceKey : riceKeys) {
++                    if (found) {
++                        break;
++                    }
++
++                    const size_t formatEnd = riceKey.find('#');
++                    const size_t sizeEnd = (formatEnd == std::string::npos) ? std::string::npos : riceKey.find('#', formatEnd + 1);
++                    if (sizeEnd == std::string::npos) {
++                        continue;
++                    }
++
++                    const size_t paletteStart = riceKey.find('#', sizeEnd + 1);
++                    const std::string anyKey = riceKey.substr(0, formatEnd) + "#any#any" + ((paletteStart == std::string::npos) ? std::string() : riceKey.substr(paletteStart));
++                    auto it = riceFileSystemPaths[i].find(anyKey);
++                    if (it != riceFileSystemPaths[i].end()) {
++                        resolvedPath = it->second;
++                        resolvedPath.textureHash = hash;
++                        riceMatchedPaths[hash] = resolvedPath;
++                        found = true;
++                    }
++                }
 +            }
 +        }
 +
@@ -7135,7 +7158,7 @@ index 0848f3e..b99178d 100644
      bool TextureCache::hasReplacement(uint64_t hash) {
          std::unique_lock lock(textureMapMutex);
          const auto &resolvedPaths = textureMap.replacementMap.fileSystemResolvedPaths;
-@@ -1426,6 +1498,15 @@ namespace RT64 {
+@@ -1426,6 +1521,15 @@ namespace RT64 {
          // Clear the current set of textures that were sent to streaming threads.
          textureMap.replacementMap.fileSystemStreamSets.clear();
  
@@ -7151,7 +7174,7 @@ index 0848f3e..b99178d 100644
          // Clear the pending replacement checks for streamed textures.
          textureMap.replacementMap.fileSystemStreamResolvedPaths.clear();
  
-@@ -1502,6 +1583,9 @@ namespace RT64 {
+@@ -1502,6 +1606,9 @@ namespace RT64 {
              }
          }
  
@@ -7161,7 +7184,7 @@ index 0848f3e..b99178d 100644
          // Load databases and low mipmap caches from the filesystems in reverse order.
          {
              loaderCommandList->begin();
-@@ -1518,7 +1602,7 @@ namespace RT64 {
+@@ -1518,7 +1625,7 @@ namespace RT64 {
                          db = json::parse(databaseBytes.begin(), databaseBytes.end(), nullptr, true);
  
                          if (db.config.hashVersion <= TMEMHasher::CurrentHashVersion) {
@@ -7170,7 +7193,7 @@ index 0848f3e..b99178d 100644
                              fileSystemHashVersions[i] = db.config.hashVersion;
                              knownHashVersions.insert(db.config.hashVersion);
  
-@@ -1564,6 +1648,19 @@ namespace RT64 {
+@@ -1564,6 +1671,19 @@ namespace RT64 {
          textureMap.replacementMap.fileSystemStreamSets = std::move(fileSystemStreamSets);
          textureMap.replacementMap.fileSystemStreamResolvedPaths.resize(fileSystemCount);
  
