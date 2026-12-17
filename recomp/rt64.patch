@@ -6811,7 +6811,7 @@ index 82d8a36..b474e68 100644
          void recordRasterResolve(RenderWorker *worker, const TextureCopyDescriptorSet *srcDescriptorSet, uint32_t x, uint32_t y, uint32_t width, uint32_t height, const ShaderLibrary *shaderLibrary);
          void markForResolve();
 diff --git a/src/render/rt64_shader_library.cpp b/src/render/rt64_shader_library.cpp
-index d1c5273..f581a80 100644
+index d1c5273..acc1fb7 100644
 --- a/src/render/rt64_shader_library.cpp
 +++ b/src/render/rt64_shader_library.cpp
 @@ -19,6 +19,7 @@
@@ -6874,15 +6874,15 @@ index d1c5273..f581a80 100644
 +
 +            pipelineDesc.pixelShader = regularShader.get();
 +            pipelineDesc.pipelineLayout = videoInterfaceOverlay.pipelineLayout.get();
-+            pipelineDesc.renderTargetBlend[0] = RenderBlendDesc {
-+                .blendEnabled = true,
-+                .srcBlend = RenderBlend::ONE,
-+                .dstBlend = RenderBlend::INV_SRC_ALPHA,
-+                .blendOp = RenderBlendOperation::ADD,
-+                .srcBlendAlpha = RenderBlend::ONE,
-+                .dstBlendAlpha = RenderBlend::INV_SRC_ALPHA,
-+                .blendOpAlpha = RenderBlendOperation::ADD
-+            };
++            RenderBlendDesc overlayBlend = RenderBlendDesc::Copy();
++            overlayBlend.blendEnabled = true;
++            overlayBlend.srcBlend = RenderBlend::ONE;
++            overlayBlend.dstBlend = RenderBlend::INV_SRC_ALPHA;
++            overlayBlend.blendOp = RenderBlendOperation::ADD;
++            overlayBlend.srcBlendAlpha = RenderBlend::ONE;
++            overlayBlend.dstBlendAlpha = RenderBlend::INV_SRC_ALPHA;
++            overlayBlend.blendOpAlpha = RenderBlendOperation::ADD;
++            pipelineDesc.renderTargetBlend[0] = overlayBlend;
 +            videoInterfaceOverlay.pipeline = device->createGraphicsPipeline(pipelineDesc);
          }
      }
