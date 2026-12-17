@@ -1922,7 +1922,7 @@ index e1889e5..c5d5f40 100644
          uint64_t workloadId = 0;
      };
 diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
-index 7de5b69..ad364ed 100644
+index 7de5b69..218f891 100644
 --- a/src/hle/rt64_present_queue.cpp
 +++ b/src/hle/rt64_present_queue.cpp
 @@ -4,12 +4,34 @@
@@ -2200,7 +2200,7 @@ index 7de5b69..ad364ed 100644
                  if ((presentTimestamp != Timestamp()) && (targetRate > 0) && (targetRate > viOriginalRate)) {
                      Timer::preciseSleepUntil(presentTimestamp + std::chrono::nanoseconds(1'000'000'000 / targetRate));
                  }
-@@ -399,12 +565,298 @@ namespace RT64 {
+@@ -399,12 +565,299 @@ namespace RT64 {
                      ext.swapChain->wait();
                  }
  
@@ -2425,7 +2425,8 @@ index 7de5b69..ad364ed 100644
 +
 +            // The swap chain's format, which the VI and UI pipelines are made for.
 +            const RenderFormat scratchFormat = RenderFormat::B8G8R8A8_UNORM;
-+            RenderClearValue clearValue = RenderClearValue::Color(RenderColor(), scratchFormat);
++            // Conker: transparent, so a UI drawn into it alone can be blended over each eye's picture (a RenderColor() is opaque black).
++            RenderClearValue clearValue = RenderClearValue::Color(RenderColor(0.0f, 0.0f, 0.0f, 0.0f), scratchFormat);
 +            stereoUIScratchTexture = ext.device->createTexture(RenderTextureDesc::ColorTarget(width, height, scratchFormat, RenderMultisampling(), &clearValue));
 +            stereoUIScratchTexture->setName("Stereo UI Scratch");
 +            const RenderTexture *scratchTexture = stereoUIScratchTexture.get();
@@ -2434,7 +2435,7 @@ index 7de5b69..ad364ed 100644
 +
 +        commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(stereoUIScratchTexture.get(), RenderTextureLayout::COLOR_WRITE));
 +        commandList->setFramebuffer(stereoUIScratchFramebuffer.get());
-+        commandList->clearColor();
++        commandList->clearColor(0, RenderColor(0.0f, 0.0f, 0.0f, 0.0f));
 +
 +        // Conker: an overlay that takes no input (the aiming reticle, the FPS counter) is drawn
 +        // into the cleared scratch on its own and composited over each eye's own image, so the
