@@ -867,7 +867,7 @@ index c89956e..4699451 100644
              if (controllers == config_json.end() || !controllers->is_array()) {
                  return false;
 diff --git a/recompui/include/recompui/config.h b/recompui/include/recompui/config.h
-index 38b84f5..a760251 100644
+index 38b84f5..026064a 100644
 --- a/recompui/include/recompui/config.h
 +++ b/recompui/include/recompui/config.h
 @@ -61,6 +61,19 @@ namespace recompui {
@@ -890,7 +890,7 @@ index 38b84f5..a760251 100644
              }
      
              void update_msaa_supported(bool supported);
-@@ -145,6 +155,10 @@ namespace recompui {
+@@ -145,6 +158,10 @@ namespace recompui {
  
          // Get any added config by ID.
          recomp::config::Config &get_config(const std::string &id);
@@ -963,7 +963,7 @@ index 33f79ab..0a3ae42 100644
              uint32_t get_display_framerate() const override;
              float get_resolution_scale() const override;
 diff --git a/recompui/src/base/ui_state.cpp b/recompui/src/base/ui_state.cpp
-index 277a421..48079cd 100644
+index 277a421..a518b45 100644
 --- a/recompui/src/base/ui_state.cpp
 +++ b/recompui/src/base/ui_state.cpp
 @@ -4,6 +4,7 @@
@@ -1127,11 +1127,15 @@ index 277a421..48079cd 100644
          if (recompui::is_context_shown(recompui::get_launcher_context_id())) {
              recompui::update_launcher_menu();
          }
-@@ -887,6 +994,8 @@ void draw_hook(plume::RenderCommandList* command_list, plume::RenderFramebuffer*
+@@ -887,6 +994,12 @@ void draw_hook(plume::RenderCommandList* command_list, plume::RenderFramebuffer*
          ui_state->context->Render();
          ui_state->render_interface.end(command_list, swap_chain_framebuffer);
      }
 +
++    // Conker: a context that takes no input (the aiming reticle, the FPS counter) is an overlay,
++    // and RT64's half-screen stereo modes keep the picture in 3D under it; a menu still takes
++    // the whole picture, shown flat.
++    RT64::SetRenderHookUIOverlayOnly(drew_ui && !recompui::is_context_capturing_input());
 +    return drew_ui;
  }
  
@@ -1873,7 +1877,7 @@ index 296ce0e..193466d 100644
      
      double general::get_joystick_deadzone() {
 diff --git a/recompui/src/config/ui_config_tab_graphics.cpp b/recompui/src/config/ui_config_tab_graphics.cpp
-index 4fdf81f..378e4fb 100644
+index 4fdf81f..858e951 100644
 --- a/recompui/src/config/ui_config_tab_graphics.cpp
 +++ b/recompui/src/config/ui_config_tab_graphics.cpp
 @@ -95,6 +95,23 @@ namespace recompui {
@@ -1900,7 +1904,7 @@ index 4fdf81f..378e4fb 100644
          static const std::string get_downsampling_details(ultramodern::renderer::Resolution res_option, DownsamplingOption ds_option) {
              switch (res_option) {
                  default:
-@@ -177,6 +191,32 @@ namespace recompui {
+@@ -177,6 +194,32 @@ namespace recompui {
  
              new_config.ds_option = get_graphics_enum_value<int>(graphics::options::ds_option);
  
@@ -1933,7 +1937,7 @@ index 4fdf81f..378e4fb 100644
              ultramodern::renderer::set_graphics_config(new_config);
          }
  
-@@ -359,6 +396,177 @@ namespace recompui {
+@@ -359,6 +402,177 @@ namespace recompui {
                  true
              );
  
@@ -2235,7 +2239,7 @@ index 2c5dc52..9b175f4 100644
  }
  
 diff --git a/recompui/src/renderer/rt64_render_context.cpp b/recompui/src/renderer/rt64_render_context.cpp
-index a7954c7..1c9ccd6 100644
+index a7954c7..bfd6501 100644
 --- a/recompui/src/renderer/rt64_render_context.cpp
 +++ b/recompui/src/renderer/rt64_render_context.cpp
 @@ -138,6 +138,36 @@ RT64::EnhancementConfiguration::Presentation::Mode to_rt64(ultramodern::renderer
@@ -2275,7 +2279,7 @@ index a7954c7..1c9ccd6 100644
  void set_application_user_config(RT64::Application* application, const ultramodern::renderer::GraphicsConfig& config) {
      switch (config.res_option) {
          default:
-@@ -177,6 +201,17 @@ void set_application_user_config(RT64::Application* application, const ultramode
+@@ -177,6 +207,17 @@ void set_application_user_config(RT64::Application* application, const ultramode
      application->userConfig.refreshRateTarget = config.rr_manual_value;
      application->userConfig.internalColorFormat = to_rt64(config.hpfb_option);
      application->userConfig.displayBuffering = RT64::UserConfiguration::DisplayBuffering::Triple;
@@ -2293,7 +2297,7 @@ index a7954c7..1c9ccd6 100644
  }
  
  ultramodern::renderer::SetupResult map_setup_result(RT64::Application::SetupResult rt64_result) {
-@@ -360,6 +392,10 @@ void renderer::RT64Context::update_screen() {
+@@ -360,6 +401,10 @@ void renderer::RT64Context::update_screen() {
      app->updateScreen();
  }
  

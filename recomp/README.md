@@ -796,6 +796,15 @@ states 0x2 and 0xA; plain R-Look is 0x0) or in the second aiming mode
 split screen. Both modes aim the camera itself, but the thrown shots leave
 Conker's hand below it, pitched up: in the distance they land 20% of the screen's
 height above the middle, where the reticle is (closer, a little lower).
+In the half-screen 3D modes (side-by-side, cross-eye, top-and-bottom) RT64 showed any shown UI
+context flat, the left eye's picture in both halves, and the reticle at the screen plane: a
+far shot landed beside it by the stereo separation. An overlay that takes no input (the
+reticle, the FPS counter) is now drawn into a cleared scratch and blended over each eye's own
+picture (`stereoUIPresent`, `videoInterfaceOverlay`, `overlayMode` in the VI shader):
+`RenderHookUIOverlayOnly` is set by the draw hook from `is_context_capturing_input`, so a menu
+still takes the flat path. The reticle sets `RenderHookUIFarShift` to 1 while it is shown, and the
+overlay's copy in each eye moves apart by the separation (the left eye's to the left), the
+parallax of the far background, which is where thrown shots land.
 Aiming: Swap Sticks (`look_aim.cpp`, issue #84, off by default) aims like a
 third-person shooter:
 - While either aiming mode ran for a player's camera in the last few frames

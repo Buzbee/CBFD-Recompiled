@@ -27,6 +27,9 @@
 //
 // Like the FPS counter (fps_counter.cpp) it's a recompui context of its own that takes no input and
 // no mouse, made once the launcher's init has run (on_ui_ready), and updated on the main thread.
+//
+// In the half-screen 3D modes RT64 draws it over each eye's picture, shifted apart per eye by the far
+// shift this sets (see recomp/README.md), so it lines up with the shots instead of sitting at the screen.
 
 #include <algorithm>
 #include <atomic>
@@ -41,6 +44,10 @@
 #include <SDL.h>
 
 #include "conker.hpp"
+
+namespace RT64 {
+    void SetRenderHookUIFarShift(float farShift);
+}
 
 // The game window (frontend.cpp).
 extern SDL_Window* window;
@@ -277,6 +284,7 @@ void conker::reticle::update() {
         if (created && recompui::is_context_shown(context)) {
             recompui::hide_context(context);
         }
+        RT64::SetRenderHookUIFarShift(0.0f);
         return;
     }
     if (!created) {
@@ -287,4 +295,8 @@ void conker::reticle::update() {
     if (!recompui::is_context_shown(context)) {
         recompui::show_context(context, "");
     }
+    // In the half-screen 3D modes RT64 draws the reticle over each eye's own picture, moved apart
+    // per eye so it sits as far behind the screen as the background, where the shots land. At the
+    // screen plane it showed a different way from the shot in each eye, by the separation.
+    RT64::SetRenderHookUIFarShift(1.0f);
 }

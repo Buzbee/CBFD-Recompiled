@@ -681,7 +681,7 @@ index 3f74ea2..3988595 100644
          void resolveShifts(std::unordered_map<uint64_t, ReplacementResolvedPath> &resolvedPathMap);
          static uint64_t stringToHash(const std::string &str);
 diff --git a/src/common/rt64_user_configuration.cpp b/src/common/rt64_user_configuration.cpp
-index cc35442..e97501e 100644
+index cc35442..545cf20 100644
 --- a/src/common/rt64_user_configuration.cpp
 +++ b/src/common/rt64_user_configuration.cpp
 @@ -4,11 +4,82 @@
@@ -767,7 +767,7 @@ index cc35442..e97501e 100644
      void to_json(json &j, const UserConfiguration &cfg) {
          j["graphicsAPI"] = cfg.graphicsAPI;
          j["resolution"] = cfg.resolution;
-@@ -29,6 +91,15 @@ namespace RT64 {
+@@ -29,6 +100,15 @@ namespace RT64 {
          j["hardwareResolve"] = cfg.hardwareResolve;
          j["idleWorkActive"] = cfg.idleWorkActive;
          j["developerMode"] = cfg.developerMode;
@@ -783,7 +783,7 @@ index cc35442..e97501e 100644
      }
  
      void from_json(const json &j, UserConfiguration &cfg) {
-@@ -52,6 +120,15 @@ namespace RT64 {
+@@ -52,6 +132,15 @@ namespace RT64 {
          cfg.hardwareResolve = j.value("hardwareResolve", defaultCfg.hardwareResolve);
          cfg.idleWorkActive = j.value("idleWorkActive", defaultCfg.idleWorkActive);
          cfg.developerMode = j.value("developerMode", defaultCfg.developerMode);
@@ -799,7 +799,7 @@ index cc35442..e97501e 100644
      }
  
      template <typename T>
-@@ -83,6 +157,24 @@ namespace RT64 {
+@@ -83,6 +172,24 @@ namespace RT64 {
          hardwareResolve = HardwareResolve::Automatic;
          idleWorkActive = true;
          developerMode = false;
@@ -824,7 +824,7 @@ index cc35442..e97501e 100644
      }
  
      void UserConfiguration::validate() {
-@@ -97,11 +186,20 @@ namespace RT64 {
+@@ -97,11 +204,20 @@ namespace RT64 {
          clampEnum<RefreshRate>(refreshRate);
          clampEnum<InternalColorFormat>(internalColorFormat);
          clampEnum<HardwareResolve>(hardwareResolve);
@@ -846,7 +846,7 @@ index cc35442..e97501e 100644
          if (!isGraphicsAPISupported(graphicsAPI)) {
              graphicsAPI = GraphicsAPI::Automatic;
 diff --git a/src/common/rt64_user_configuration.h b/src/common/rt64_user_configuration.h
-index 4857f22..ef6cde5 100644
+index 4857f22..0a49585 100644
 --- a/src/common/rt64_user_configuration.h
 +++ b/src/common/rt64_user_configuration.h
 @@ -83,6 +83,32 @@ namespace RT64 {
@@ -882,7 +882,7 @@ index 4857f22..ef6cde5 100644
          GraphicsAPI graphicsAPI;
          Resolution resolution;
          DisplayBuffering displayBuffering;
-@@ -103,8 +124,39 @@ namespace RT64 {
+@@ -103,8 +129,39 @@ namespace RT64 {
          bool idleWorkActive;
          bool developerMode;
  
@@ -922,7 +922,7 @@ index 4857f22..ef6cde5 100644
          uint32_t msaaSampleCount() const;
          static uint32_t msaaSampleCount(Antialiasing antialiasing);
          static bool isGraphicsAPISupported(GraphicsAPI graphicsAPI);
-@@ -170,6 +215,20 @@ namespace RT64 {
+@@ -170,6 +227,20 @@ namespace RT64 {
          { UserConfiguration::HardwareResolve::Automatic, "Automatic" }
      });
  
@@ -1922,7 +1922,7 @@ index e1889e5..c5d5f40 100644
          uint64_t workloadId = 0;
      };
 diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
-index 7de5b69..75d8b52 100644
+index 7de5b69..ad364ed 100644
 --- a/src/hle/rt64_present_queue.cpp
 +++ b/src/hle/rt64_present_queue.cpp
 @@ -4,12 +4,34 @@
@@ -1990,7 +1990,7 @@ index 7de5b69..75d8b52 100644
          uint32_t viOriginalRate;
          uint32_t targetRate;
          {
-@@ -110,14 +146,25 @@ namespace RT64 {
+@@ -110,14 +148,25 @@ namespace RT64 {
              removeBlackBorders = ext.sharedResources->enhancementConfig.presentation.removeBlackBorders;
              refreshRate = ext.sharedResources->userConfig.refreshRate;
              filtering = ext.sharedResources->userConfig.filtering;
@@ -2017,7 +2017,7 @@ index 7de5b69..75d8b52 100644
  
          // TODO: There's a possible race condition interactions that can happen while the workload
          // queue is rendering extra frames and the present event is processed while it's generating
-@@ -188,7 +233,9 @@ namespace RT64 {
+@@ -188,7 +237,9 @@ namespace RT64 {
                      }
                  }
  
@@ -2028,7 +2028,7 @@ index 7de5b69..75d8b52 100644
                      framesToPresent = frameCounters.count;
                  }
                  else {
-@@ -268,8 +315,39 @@ namespace RT64 {
+@@ -268,8 +319,39 @@ namespace RT64 {
          }
          
          for (int32_t i = 0; i < framesToPresent; i++) {
@@ -2069,7 +2069,7 @@ index 7de5b69..75d8b52 100644
                  // Stall until the interpolated color target is available.
                  const uint32_t targetIndex = usingMSAA ? i : (i - 1);
                  std::unique_lock<std::mutex> interpolatedLock(ext.sharedResources->interpolatedMutex);
-@@ -301,7 +379,9 @@ namespace RT64 {
+@@ -301,7 +383,9 @@ namespace RT64 {
              uint32_t swapChainIndex = 0;
              const bool presentFrame = (i < framesToPresent) && swapChainValid;
              if (presentFrame) {
@@ -2079,7 +2079,7 @@ index 7de5b69..75d8b52 100644
              }
  
              if (presentFrame && swapChainValid) {
-@@ -339,18 +419,97 @@ namespace RT64 {
+@@ -339,18 +423,97 @@ namespace RT64 {
                          renderParams.textureWidth = colorTarget->width;
                          renderParams.textureHeight = colorTarget->height;
                      }
@@ -2182,7 +2182,7 @@ index 7de5b69..75d8b52 100644
                      drawHook(commandList, swapChainFramebuffer);
                  }
  
-@@ -366,7 +522,9 @@ namespace RT64 {
+@@ -366,7 +529,9 @@ namespace RT64 {
                      RenderCommandSemaphore *waitSemaphore = acquiredSemaphore.get();
                      RenderCommandSemaphore *signalSemaphore = drawSemaphores[swapChainIndex].get();
                      ext.presentGraphicsWorker->commandQueue->executeCommandLists(&commandList, 1, &waitSemaphore, 1, &signalSemaphore, 1, ext.presentGraphicsWorker->commandFence.get());
@@ -2192,7 +2192,7 @@ index 7de5b69..75d8b52 100644
                  }
              }
  
-@@ -391,6 +549,7 @@ namespace RT64 {
+@@ -391,6 +556,7 @@ namespace RT64 {
  
              if (presentFrame && swapChainValid) {
                  // Wait until the approximate time the next present should be at the current intended rate.
@@ -2200,7 +2200,7 @@ index 7de5b69..75d8b52 100644
                  if ((presentTimestamp != Timestamp()) && (targetRate > 0) && (targetRate > viOriginalRate)) {
                      Timer::preciseSleepUntil(presentTimestamp + std::chrono::nanoseconds(1'000'000'000 / targetRate));
                  }
-@@ -399,12 +558,268 @@ namespace RT64 {
+@@ -399,12 +565,298 @@ namespace RT64 {
                      ext.swapChain->wait();
                  }
  
@@ -2252,8 +2252,8 @@ index 7de5b69..75d8b52 100644
 +            plume::D3D12CommandQueue *d3dQueue = static_cast<plume::D3D12CommandQueue *>(ext.presentGraphicsWorker->commandQueue.get());
 +            if (!leiaSRWeaver.initialize(d3dDevice->d3d, d3dQueue->d3d, static_cast<void *>(ext.appWindow->windowHandle))) {
 +                return false;
-+            }
-+        }
+             }
+         }
 +
 +        RenderCommandList *commandList = ext.presentGraphicsWorker->commandList.get();
 +
@@ -2349,12 +2349,12 @@ index 7de5b69..75d8b52 100644
 +                commandList->copyTextureRegion(
 +                    RenderTextureCopyLocation::Subresource(leiaSRComposeTexture.get()),
 +                    RenderTextureCopyLocation::Subresource(leiaSRUIScratchTexture.get()), panelWidth, 0);
-             }
++            }
 +
 +            // The hook ran (whether or not it drew): the caller must not run it again on the
 +            // swap chain after the weave.
 +            uiDrawn = true;
-         }
++        }
 +
 +        // Hand the pair to the weaver in a shader-readable state and its output as a cleared
 +        // render target, then submit everything so far: the weave, which the DLL submits on
@@ -2435,6 +2435,36 @@ index 7de5b69..75d8b52 100644
 +        commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(stereoUIScratchTexture.get(), RenderTextureLayout::COLOR_WRITE));
 +        commandList->setFramebuffer(stereoUIScratchFramebuffer.get());
 +        commandList->clearColor();
++
++        // Conker: an overlay that takes no input (the aiming reticle, the FPS counter) is drawn
++        // into the cleared scratch on its own and composited over each eye's own image, so the
++        // picture stays in 3D; the overlay's far shift puts it where the game's shots land. The
++        // hook says whether it is an overlay when it runs, so a frame after one appears or goes
++        // is still drawn the other way. A menu takes the flat path below.
++        if (GetRenderHookUIOverlayOnly()) {
++            commandList->setViewports(RenderViewport(0.0f, 0.0f, float(width), float(height)));
++            commandList->setScissors(RenderRect(0, 0, int32_t(width), int32_t(height)));
++            const bool drewOverlay = drawHook(commandList, stereoUIScratchFramebuffer.get());
++            uiDrawn = true;
++
++            commandList->setFramebuffer(swapChainFramebuffer);
++            commandList->clearColor();
++            viRenderer->render(renderParams);
++            if (drewOverlay) {
++                commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(stereoUIScratchTexture.get(), RenderTextureLayout::SHADER_READ));
++                VIRenderer::RenderParams overlayParams = renderParams;
++                overlayParams.texture = stereoUIScratchTexture.get();
++                overlayParams.textureRight = nullptr;
++                overlayParams.textureWidth = width;
++                overlayParams.textureHeight = height;
++                overlayParams.blitTexture = true;
++                overlayParams.fillFullTarget = false;
++                overlayParams.overlayBlend = true;
++                overlayParams.overlayShift = float(ext.sharedResources->userConfig.stereoSeparation) * std::clamp(GetRenderHookUIFarShift(), 0.0f, 1.0f);
++                viRenderer->render(overlayParams);
++            }
++            return true;
++        }
 +
 +        // With the full pair, a mono draw keeps its half-window viewport (at the left), which
 +        // is the whole scratch.
@@ -3131,7 +3161,7 @@ index 778e08b..f53d597 100644
          void updatePerspective(const hlslpp::float4x4 &prevTransform, const hlslpp::float4x4 &curTransform, uint8_t perspInterpolation);
  
 diff --git a/src/hle/rt64_rsp.cpp b/src/hle/rt64_rsp.cpp
-index 1da2550..0ae591e 100644
+index 1da2550..36e7243 100644
 --- a/src/hle/rt64_rsp.cpp
 +++ b/src/hle/rt64_rsp.cpp
 @@ -4,10 +4,18 @@
@@ -3173,7 +3203,7 @@ index 1da2550..0ae591e 100644
          curTransformIndex = 0;
          curFogIndex = 0;
          curLightIndex = 0;
-@@ -165,6 +178,12 @@ namespace RT64 {
+@@ -165,6 +180,12 @@ namespace RT64 {
              projectionMatrixPhysicalAddress = fromSegmentedMasked(address);
              projectionMatrixChanged = true;
              projectionMatrixInversed = false;
@@ -3186,7 +3216,7 @@ index 1da2550..0ae591e 100644
          }
          // Modelview matrix.
          else {
-@@ -224,6 +243,7 @@ namespace RT64 {
+@@ -224,6 +245,7 @@ namespace RT64 {
              invViewProjMatrixStack[projectionMatrixStackSize] = invViewProjMatrixStack[projectionMatrixStackSize - 1];
              projectionMatrixSegmentedAddressStack[projectionMatrixStackSize] = projectionMatrixSegmentedAddressStack[projectionMatrixStackSize - 1];
              projectionMatrixPhysicalAddressStack[projectionMatrixStackSize] = projectionMatrixPhysicalAddressStack[projectionMatrixStackSize - 1];
@@ -3194,7 +3224,7 @@ index 1da2550..0ae591e 100644
              projectionMatrixStackSize++;
          }
      }
-@@ -234,6 +254,7 @@ namespace RT64 {
+@@ -234,6 +256,7 @@ namespace RT64 {
              modelViewProjChanged = true;
              projectionMatrixChanged = true;
              projectionMatrixInversed = false;
@@ -3202,7 +3232,7 @@ index 1da2550..0ae591e 100644
          }
      }
      
-@@ -427,6 +448,215 @@ namespace RT64 {
+@@ -427,6 +450,215 @@ namespace RT64 {
          setVertexCommon<false, sizeof(VertexEXV1)>(rdramAddress, dstIndex, dstIndex + vtxCount);
      }
  
@@ -3418,7 +3448,7 @@ index 1da2550..0ae591e 100644
      void RSP::setVertexColorPD(uint32_t address) {
          vertexColorPDAddress = fromSegmentedMasked(address);
      }
-@@ -451,10 +681,11 @@ namespace RT64 {
+@@ -451,10 +683,11 @@ namespace RT64 {
      void RSP::addCurrentProjection(Projection::Type type) {
          const int workloadCursor = state->ext.workloadQueue->writeCursor;
          Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
@@ -3433,7 +3463,7 @@ index 1da2550..0ae591e 100644
          }
  
          FramebufferPair &fbPair = workload.fbPairs[workload.currentFramebufferPairIndex()];
-@@ -471,6 +702,8 @@ namespace RT64 {
+@@ -471,6 +704,8 @@ namespace RT64 {
              drawData.viewProjTransformGroups.emplace_back(extended.curViewProjMatrixIdGroupIndex);
              drawData.rspViewports.emplace_back(viewportStack[viewportStackSize - 1]);
              drawData.viewportOrigins.emplace_back(extended.viewportOriginStack[viewportStackSize - 1]);
@@ -3442,7 +3472,7 @@ index 1da2550..0ae591e 100644
  
              for (uint32_t j = 0; j < 4; j++) {
                  drawData.viewportClipRatios.emplace_back(clipRatios[j]);
-@@ -506,13 +739,18 @@ namespace RT64 {
+@@ -506,13 +741,18 @@ namespace RT64 {
          const int workloadCursor = state->ext.workloadQueue->writeCursor;
          Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
  
@@ -3462,7 +3492,7 @@ index 1da2550..0ae591e 100644
          // ModelViewProj is only updated when a vertex is processed and the flag is enabled.
          auto &worldTransforms = workload.drawData.worldTransforms;
          auto &worldTransformGroups = workload.drawData.worldTransformGroups;
-@@ -520,6 +758,12 @@ namespace RT64 {
+@@ -520,6 +760,12 @@ namespace RT64 {
          auto &worldTransformPhysicalAddresses = workload.drawData.worldTransformPhysicalAddresses;
          auto &worldTransformVertexIndices = workload.drawData.worldTransformVertexIndices;
          bool addWorldTransform = (modelViewProjChanged || modelViewProjInserted);
@@ -3475,7 +3505,7 @@ index 1da2550..0ae591e 100644
          if (modelViewProjChanged) {
              computeModelViewProj();
              curTransformIndex = static_cast<uint16_t>(worldTransforms.size());
-@@ -731,6 +975,22 @@ namespace RT64 {
+@@ -731,6 +977,22 @@ namespace RT64 {
                  tcFloats.emplace_back((float)((double)((vertices[i].s) * TextureSc) / Divisor));
                  tcFloats.emplace_back((float)((double)((vertices[i].t) * TextureTc) / Divisor));
              }
@@ -3498,7 +3528,7 @@ index 1da2550..0ae591e 100644
          }
      }
  
-@@ -841,7 +1101,12 @@ namespace RT64 {
+@@ -841,7 +1103,12 @@ namespace RT64 {
          const uint32_t globalIndex = indices[vtxIndex];
          const float screenZ = workload.drawData.posScreen[globalIndex][2] * DepthRange;
          const float zValueFloat = zValue / 65536.0f;
@@ -3512,7 +3542,7 @@ index 1da2550..0ae591e 100644
              const uint32_t rdramAddress = fromSegmentedMasked(branchDl);
              *dl = reinterpret_cast<DisplayList *>(state->fromRDRAM(rdramAddress)) - 1;
          }
-@@ -910,6 +1175,36 @@ namespace RT64 {
+@@ -910,6 +1177,36 @@ namespace RT64 {
          viewport.translate.y = float(vp->vtrans[0] + offy) / 4.0f;
          viewport.translate.z = float(vp->vtrans[3]) / DepthRange;
          extended.viewportOriginStack[viewportStackSize - 1] = ori;
@@ -3549,7 +3579,7 @@ index 1da2550..0ae591e 100644
          viewportChanged = true;
      }
  
-@@ -917,6 +1212,8 @@ namespace RT64 {
+@@ -917,6 +1214,8 @@ namespace RT64 {
          if (viewportStackSize < RSP_EXTENDED_STACK_SIZE) {
              viewportStack[viewportStackSize] = viewportStack[viewportStackSize - 1];
              extended.viewportOriginStack[viewportStackSize] = extended.viewportOriginStack[viewportStackSize - 1];
@@ -3558,7 +3588,7 @@ index 1da2550..0ae591e 100644
              viewportStackSize++;
          }
      }
-@@ -1067,9 +1364,109 @@ namespace RT64 {
+@@ -1067,9 +1366,109 @@ namespace RT64 {
          Workload &workload = state->ext.workloadQueue->workloads[workloadCursor];
          FramebufferPair &fbPair = workload.fbPairs[workload.currentFramebufferPairIndex()];
          const Projection::Type projType = getCurrentProjectionType();
@@ -3670,7 +3700,7 @@ index 1da2550..0ae591e 100644
          }
  
          // Check if the texture needs to be updated.
-@@ -1117,6 +1504,12 @@ namespace RT64 {
+@@ -1117,6 +1516,12 @@ namespace RT64 {
              used[a] = used[b] = used[c] = true;
          }
  
@@ -3683,7 +3713,7 @@ index 1da2550..0ae591e 100644
          // Indicates the vertex has been used in a tri. Whatever routines modify the vertex afterwards must use a new index instead.
  
          for (int i = 0; i < 3; i++) {
-@@ -1152,6 +1545,16 @@ namespace RT64 {
+@@ -1152,6 +1557,16 @@ namespace RT64 {
  
              const interop::RSPViewport &viewport = viewportStack[viewportStackSize - 1];
              const FixedRect viewportClipRect = viewport.rect(clipRatios.data());
@@ -3700,7 +3730,7 @@ index 1da2550..0ae591e 100644
              drawRect = viewportClipRect.intersection(scissorRect.intersection(drawRect));
              if (!drawRect.isNull()) {
                  fbPair.drawColorRect.merge(drawRect);
-@@ -1282,6 +1685,8 @@ namespace RT64 {
+@@ -1282,6 +1697,8 @@ namespace RT64 {
          extended.viewProjMatrixIdStackSize = 1;
          extended.viewProjMatrixIdStackChanged = false;
          extended.curViewProjMatrixIdGroupIndex = 0;
@@ -3710,7 +3740,7 @@ index 1da2550..0ae591e 100644
          extended.projMatrix = hlslpp::float4x4::identity();
          extended.viewProjMatrix = hlslpp::float4x4::identity();
 diff --git a/src/hle/rt64_rsp.h b/src/hle/rt64_rsp.h
-index 61bb3b1..1adff33 100644
+index 61bb3b1..02d4e9c 100644
 --- a/src/hle/rt64_rsp.h
 +++ b/src/hle/rt64_rsp.h
 @@ -142,6 +142,11 @@ namespace RT64 {
@@ -4213,7 +4243,7 @@ index 8ea27d5..becae48 100644
  };
 \ No newline at end of file
 diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
-index 5a331aa..98f10c1 100644
+index 5a331aa..8bd5694 100644
 --- a/src/hle/rt64_workload_queue.cpp
 +++ b/src/hle/rt64_workload_queue.cpp
 @@ -4,6 +4,17 @@
@@ -4275,7 +4305,7 @@ index 5a331aa..98f10c1 100644
          // Find the target refresh rate from the configuration.
          const auto refreshRate = ext.sharedResources->userConfig.refreshRate;
          switch (refreshRate) {
-@@ -292,7 +322,8 @@ namespace RT64 {
+@@ -292,7 +328,8 @@ namespace RT64 {
      void WorkloadQueue::threadRenderFrame(GameFrame &curFrame, const GameFrame &prevFrame, const WorkloadConfiguration &workloadConfig,
          const DebuggerRenderer &debuggerRenderer, const DebuggerCamera &debuggerCamera, float curFrameWeight, float prevFrameWeight,
          float deltaTimeMs, RenderTargetKey overrideTargetKey, int32_t overrideTargetFbPairIndex, RenderTarget *overrideTarget,
@@ -4285,7 +4315,7 @@ index 5a331aa..98f10c1 100644
      {
  #   if ENABLE_HIGH_RESOLUTION_RENDERER
          std::scoped_lock<std::mutex> managerLock(ext.sharedResources->workloadMutex);
-@@ -301,9 +332,13 @@ namespace RT64 {
+@@ -301,9 +338,13 @@ namespace RT64 {
          const bool usingMSAA = (targetManager.multisampling.sampleCount > 1);
  
          rendererCPUProfiler.start();
@@ -4300,7 +4330,7 @@ index 5a331aa..98f10c1 100644
          bool uploadProjections = false;
          if (processProjections) {
              ProjectionProcessor::ProcessParams projParams;
-@@ -314,12 +349,22 @@ namespace RT64 {
+@@ -314,12 +355,22 @@ namespace RT64 {
              projParams.curFrameWeight = curFrameWeight;
              projParams.prevFrameWeight = prevFrameWeight;
              projParams.aspectRatioScale = workloadConfig.aspectRatioScale;
@@ -4324,7 +4354,7 @@ index 5a331aa..98f10c1 100644
          bool uploadTransforms = false;
          if (processTransforms) {
              TransformProcessor::ProcessParams transformParams;
-@@ -335,7 +380,7 @@ namespace RT64 {
+@@ -335,7 +386,7 @@ namespace RT64 {
          }
  
          bool uploadTiles = false;
@@ -4333,7 +4363,7 @@ index 5a331aa..98f10c1 100644
              TileProcessor::ProcessParams tileParams;
              tileParams.worker = ext.workloadGraphicsWorker;
              tileParams.workloadQueue = this;
-@@ -349,7 +394,7 @@ namespace RT64 {
+@@ -349,7 +400,7 @@ namespace RT64 {
          }
  
          bool uploadLookAts = false;
@@ -4342,7 +4372,7 @@ index 5a331aa..98f10c1 100644
              LookAtProcessor::ProcessParams lookAtParams;
              lookAtParams.worker = ext.workloadGraphicsWorker;
              lookAtParams.workloadQueue = this;
-@@ -449,6 +494,15 @@ namespace RT64 {
+@@ -449,6 +500,15 @@ namespace RT64 {
                          colorFb = &fbManager.get(colorImg.address, colorImg.siz, nativeColorWidth, nativeColorHeight);
                      }
  
@@ -4358,7 +4388,7 @@ index 5a331aa..98f10c1 100644
                      if (colorFb != nullptr) {
                          fbKey.colorTargetKey = RenderTargetKey(colorFb->addressStart, colorFb->width, colorFb->siz, Framebuffer::Type::Color);
                          colorTarget = &targetManager.get(fbKey.colorTargetKey);
-@@ -508,6 +562,16 @@ namespace RT64 {
+@@ -508,6 +568,16 @@ namespace RT64 {
              colorDepthPairs.clear();
  
              const uint32_t fbPairCount = (debuggerRenderer.framebufferIndex >= 0) ? (debuggerRenderer.framebufferIndex + 1) : workload.fbPairCount;
@@ -4375,7 +4405,7 @@ index 5a331aa..98f10c1 100644
              for (uint32_t f = 0; f < fbPairCount; f++) {
                  const FramebufferPair &fbPair = workload.fbPairs[f];
  #           if RT_ENABLED
-@@ -538,9 +602,19 @@ namespace RT64 {
+@@ -538,9 +608,19 @@ namespace RT64 {
                          depthFb->nativeTarget.resetBufferHistory();
                      }
  
@@ -4395,7 +4425,7 @@ index 5a331aa..98f10c1 100644
                      }
  
                      // Set up the dummy target used for rendering the depth if no depth framebuffer is active.
-@@ -566,6 +640,9 @@ namespace RT64 {
+@@ -566,6 +646,9 @@ namespace RT64 {
                          if (depthTarget->resize(ext.workloadGraphicsWorker, rtWidth, rtHeight)) {
                              resizedTargets.emplace(depthTarget);
                              depthFb->readHeight = 0;
@@ -4405,7 +4435,7 @@ index 5a331aa..98f10c1 100644
                          }
                      }
                  }
-@@ -577,6 +654,10 @@ namespace RT64 {
+@@ -577,6 +660,10 @@ namespace RT64 {
              // Make sure all depth targets are at least bigger than their corresponding color targets.
              for (auto colorDepthPair : colorDepthPairs) {
                  if (colorDepthPair.second->resize(ext.workloadGraphicsWorker, colorDepthPair.first->width, colorDepthPair.first->height)) {
@@ -4416,7 +4446,7 @@ index 5a331aa..98f10c1 100644
                      resizedTargets.emplace(colorDepthPair.second);
                  }
              }
-@@ -612,9 +693,22 @@ namespace RT64 {
+@@ -612,9 +699,22 @@ namespace RT64 {
              }
  #       endif
  
@@ -4439,7 +4469,7 @@ index 5a331aa..98f10c1 100644
                      RenderFramebufferStorage &fbStorage = renderFramebufferManager->get(fbKey, colorTarget, (depthTarget != nullptr) ? depthTarget : dummyDepthTarget.get());
                      FramebufferRenderer::DrawParams drawParams;
                      drawParams.worker = ext.workloadGraphicsWorker;
-@@ -639,6 +733,20 @@ namespace RT64 {
+@@ -639,6 +739,20 @@ namespace RT64 {
                      drawParams.postBlendNoise = workloadConfig.postBlendNoise;
                      drawParams.postBlendNoiseNegative = workloadConfig.postBlendNoiseNegative;
                      drawParams.maxGameCall = std::min(gameCallCountMax - gameCallCursor, fbPair.gameCallCount);
@@ -4460,7 +4490,7 @@ index 5a331aa..98f10c1 100644
                      framebufferRenderer->addFramebuffer(drawParams);
                  }
                  
-@@ -709,6 +817,12 @@ namespace RT64 {
+@@ -709,6 +823,12 @@ namespace RT64 {
              for (uint32_t f = 0; f < fbPairCount; f++) {
                  const FramebufferPair &fbPair = workload.fbPairs[f];
                  bool validTargets = getTargetsFromPair(f);
@@ -4473,7 +4503,7 @@ index 5a331aa..98f10c1 100644
                  fbManager.recordOperations(ext.workloadGraphicsWorker, &workload.fbChangePool, &workload.fbStorage, ext.shaderLibrary, ext.textureCache,
                      fbPair.startFbOperations, targetManager, fixedResScale, f, workload.submissionFrame);
  
-@@ -738,6 +852,11 @@ namespace RT64 {
+@@ -738,6 +858,11 @@ namespace RT64 {
  
                          if (colorFb->height > colorFb->readHeight) {
                              uint32_t readRowCount = colorFb->height - colorFb->readHeight;
@@ -4485,7 +4515,7 @@ index 5a331aa..98f10c1 100644
                              FramebufferChange *colorFbChange = colorFb->readChangeFromStorage(ext.workloadGraphicsWorker, workload.fbStorage, scratchFbChangePool,
                                  Framebuffer::Type::Color, colorImg.fmt, f, colorFb->readHeight, readRowCount, ext.shaderLibrary);
  
-@@ -756,10 +875,20 @@ namespace RT64 {
+@@ -756,10 +881,20 @@ namespace RT64 {
                          depthFbTypeChanged = (depthFb->lastWriteType == Framebuffer::Type::Color);
  
                          bool imgFormatChanged = (colorFb == nullptr) ? colorImg.formatChanged : depthImg.formatChanged;
@@ -4506,7 +4536,7 @@ index 5a331aa..98f10c1 100644
                              RenderTargetKey otherDepthTargetKey(depthFb->addressStart, depthFb->width, depthFb->siz, depthFb->lastWriteType);
                              RenderTarget &otherDepthTarget = targetManager.get(otherDepthTargetKey);
                              if (!otherDepthTarget.isEmpty()) {
-@@ -777,6 +906,10 @@ namespace RT64 {
+@@ -777,6 +912,10 @@ namespace RT64 {
  
                          if (depthFb->height > depthFb->readHeight) {
                              uint32_t readRowCount = depthFb->height - depthFb->readHeight;
@@ -4517,7 +4547,7 @@ index 5a331aa..98f10c1 100644
                              FramebufferChange *depthFbChange = depthFb->readChangeFromStorage(ext.workloadGraphicsWorker, workload.fbStorage, scratchFbChangePool, Framebuffer::Type::Depth,
                                  G_IM_FMT_DEPTH, f, depthFb->readHeight, readRowCount, ext.shaderLibrary);
  
-@@ -811,6 +944,40 @@ namespace RT64 {
+@@ -811,6 +950,40 @@ namespace RT64 {
                          overrideTarget->resolveFromTarget(ext.workloadGraphicsWorker, colorTarget, ext.shaderLibrary);
                      }
  
@@ -4558,7 +4588,7 @@ index 5a331aa..98f10c1 100644
                      const uint64_t writeTimestamp = fbManager.nextWriteTimestamp();
                      FixedRect depthFbRect;
                      if (colorFb != nullptr) {
-@@ -837,17 +1004,42 @@ namespace RT64 {
+@@ -837,17 +1010,42 @@ namespace RT64 {
                      fbPair.endFbOperations, targetManager, fixedResScale, f, workload.submissionFrame);
              }
  
@@ -4601,7 +4631,7 @@ index 5a331aa..98f10c1 100644
  
              // Indicate to the texture cache it's safe to delete the textures if no locks are active.
              ext.textureCache->decrementLock();
-@@ -858,12 +1050,239 @@ namespace RT64 {
+@@ -858,12 +1056,239 @@ namespace RT64 {
          }
  
          framebufferRenderer->advanceFrame(workloadConfig.raytracingEnabled);
@@ -4841,7 +4871,7 @@ index 5a331aa..98f10c1 100644
      void WorkloadQueue::threadAdvanceBarrier() {
          std::scoped_lock<std::mutex> cursorLock(cursorMutex);
          barrierCursor = (barrierCursor + 1) % workloads.size();
-@@ -926,6 +1345,72 @@ namespace RT64 {
+@@ -926,6 +1351,72 @@ namespace RT64 {
                  uint32_t workloadIndex = processCursor;
                  curFrame.set(*this, &workloadIndex, 1);
  
@@ -4914,7 +4944,7 @@ index 5a331aa..98f10c1 100644
                  // Detect the color image to interpolate for this workload.
                  RenderTargetKey interpolationTargetKey;
                  int32_t interpolationTargetFbPairIndex = -1;
-@@ -986,7 +1471,7 @@ namespace RT64 {
+@@ -986,7 +1477,7 @@ namespace RT64 {
                      matchingProfiler.log();
  
                      const bool displayRateAboveOriginal = (workload.viOriginalRate > 0) && (workloadConfig.targetRate > workload.viOriginalRate);
@@ -4923,7 +4953,7 @@ index 5a331aa..98f10c1 100644
  
                      const bool resetTicks = !generateInterpolatedFrames || (originalRateForTicks != workload.viOriginalRate) || (displayRateForTicks != workloadConfig.targetRate) || !displayRateAboveOriginal;
                      if (resetTicks) {
-@@ -1030,13 +1515,35 @@ namespace RT64 {
+@@ -1030,13 +1521,35 @@ namespace RT64 {
                  // If the same set of counters is used, we wait until the presentation of its targets is finished so the targets are available to use. Waiting is ignored
                  // if the frame counter has never presented anything yet, as it'll only be a valid value if the previous present event actually did something.
                  else if (generateInterpolatedFrames) {
@@ -4959,7 +4989,7 @@ index 5a331aa..98f10c1 100644
                  curFrameCounters.skipped = false;
                  curFrameCounters.presented = 0;
                  curFrameCounters.available = 0;
-@@ -1046,7 +1553,10 @@ namespace RT64 {
+@@ -1046,7 +1559,10 @@ namespace RT64 {
                  auto &interpolatedTargets = ext.sharedResources->interpolatedColorTargets;
                  const bool usingMSAA = (ext.sharedResources->renderTargetManager.multisampling.sampleCount > 1);
                  const bool usesHDR = ext.sharedResources->renderTargetManager.usesHDR;
@@ -4971,7 +5001,7 @@ index 5a331aa..98f10c1 100644
                  if ((requiredFrames > 0) && (interpolatedTargets.size() < requiredFrames)) {
                      uint32_t previousSize = uint32_t(interpolatedTargets.size());
                      interpolatedTargets.resize(requiredFrames);
-@@ -1061,6 +1571,7 @@ namespace RT64 {
+@@ -1061,6 +1577,7 @@ namespace RT64 {
                  const int64_t maxTimePerFrameMicro = adjustedTimeWindowMicro / displayFrames;
                  bool skippedFrames = false;
                  bool skipWorkloadNow = false;
@@ -4979,7 +5009,7 @@ index 5a331aa..98f10c1 100644
                  uint32_t targetIndex = 0;
                  uint32_t framesRendered = 0;
                  int64_t renderTimeTotalMicro = 0;
-@@ -1073,6 +1584,7 @@ namespace RT64 {
+@@ -1073,6 +1590,7 @@ namespace RT64 {
                          if ((currentTimeMicro > expectedTimeMicro) || ((currentTimeMicro + measuredFrameMicro) > adjustedTimeWindowMicro)) {
                              displayTicks += workload.viOriginalRate;
                              skippedFrames = true;
@@ -4987,7 +5017,7 @@ index 5a331aa..98f10c1 100644
                              continue;
                          }
                      }
-@@ -1084,8 +1596,9 @@ namespace RT64 {
+@@ -1084,8 +1602,9 @@ namespace RT64 {
                          displayTicks += workload.viOriginalRate;
                          curFrameWeight = std::clamp((workloadConfig.targetRate + displayTicks - logicalTicks) / float(workloadConfig.targetRate), 0.0f, 1.0f);
  
@@ -4999,7 +5029,7 @@ index 5a331aa..98f10c1 100644
                              overrideTarget = interpolatedTargets[targetIndex].get();
                              overrideModifier = (targetIndex + 1);
  
-@@ -1117,8 +1630,66 @@ namespace RT64 {
+@@ -1117,8 +1636,66 @@ namespace RT64 {
                      }
  
                      int64_t renderTimeMicro = workloadTimer.elapsedMicroseconds();
@@ -5068,7 +5098,7 @@ index 5a331aa..98f10c1 100644
  
                      // Add total time the frame took to render.
                      renderTimeTotalMicro += workloadTimer.elapsedMicroseconds() - renderTimeMicro;
-@@ -1129,7 +1700,7 @@ namespace RT64 {
+@@ -1129,7 +1706,7 @@ namespace RT64 {
                      }
  
                      // For every additional frame, we increase the frames available and notify the present queue.
@@ -5077,7 +5107,7 @@ index 5a331aa..98f10c1 100644
                          {
                              std::scoped_lock<std::mutex> cursorLock(cursorMutex);
                              skipWorkloadNow = ((frame + 1) < displayFrames) && (writeCursor != threadCursor);
-@@ -1152,6 +1723,10 @@ namespace RT64 {
+@@ -1152,6 +1729,10 @@ namespace RT64 {
                      framesRendered++;
                  }
  
@@ -5921,7 +5951,7 @@ index 0000000..98a71d9
 +    };
 +};
 diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
-index e842dcc..75e14f8 100644
+index e842dcc..2096e41 100644
 --- a/src/render/rt64_projection_processor.cpp
 +++ b/src/render/rt64_projection_processor.cpp
 @@ -4,17 +4,136 @@
@@ -6062,7 +6092,7 @@ index e842dcc..75e14f8 100644
      // ProjectionProcessor
  
      ProjectionProcessor::ProjectionProcessor() { }
-@@ -41,16 +158,73 @@ namespace RT64 {
+@@ -41,16 +160,73 @@ namespace RT64 {
              drawData.prevViewProjTransforms = drawData.viewProjTransforms;
          }
  
@@ -6139,7 +6169,7 @@ index e842dcc..75e14f8 100644
          for (size_t i = 0; i < scene.projections.size(); i++) {
              const GameIndices::Projection &sceneProj = scene.projections[i];
              Workload &workload = p.workloadQueue->workloads[sceneProj.workloadIndex];
-@@ -83,6 +257,9 @@ namespace RT64 {
+@@ -83,6 +259,9 @@ namespace RT64 {
              const uint32_t curProjGroupIndex = workload.drawData.viewProjTransformGroups[proj.transformsIndex];
              const TransformGroup &curProjGroup = workload.drawData.transformGroups[curProjGroupIndex];
              bool adjustAspectRatio = (curProjGroup.aspectMode == G_EX_ASPECT_ADJUST);
@@ -6149,7 +6179,7 @@ index e842dcc..75e14f8 100644
              if (curProjGroup.aspectMode == G_EX_ASPECT_AUTO) {
                  FixedRect intersectionRect = proj.scissorRect;
                  if (proj.usesViewport()) {
-@@ -92,13 +269,43 @@ namespace RT64 {
+@@ -92,13 +271,43 @@ namespace RT64 {
                  }
  
                  if (!intersectionRect.isEmpty()) {
@@ -6194,7 +6224,7 @@ index e842dcc..75e14f8 100644
              interop::float4x4 &viewMatrix = drawData.modViewTransforms[proj.transformsIndex];
              interop::float4x4 &projMatrix = drawData.modProjTransforms[proj.transformsIndex];
              interop::float4x4 &viewProjMatrix = drawData.modViewProjTransforms[proj.transformsIndex];
-@@ -112,17 +319,99 @@ namespace RT64 {
+@@ -112,17 +321,99 @@ namespace RT64 {
                  projMatrix = workload.debuggerCamera.projMatrix;
              }
  
@@ -6299,7 +6329,7 @@ index e842dcc..75e14f8 100644
  
                  // We only interpolate the projection if the view matrix has been interpolated.
                  const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
-@@ -140,10 +428,162 @@ namespace RT64 {
+@@ -140,10 +431,162 @@ namespace RT64 {
                  prevProjTransform = projMatrix;
              }
  
@@ -6781,7 +6811,7 @@ index 82d8a36..b474e68 100644
          void recordRasterResolve(RenderWorker *worker, const TextureCopyDescriptorSet *srcDescriptorSet, uint32_t x, uint32_t y, uint32_t width, uint32_t height, const ShaderLibrary *shaderLibrary);
          void markForResolve();
 diff --git a/src/render/rt64_shader_library.cpp b/src/render/rt64_shader_library.cpp
-index d1c5273..b4d8e15 100644
+index d1c5273..f581a80 100644
 --- a/src/render/rt64_shader_library.cpp
 +++ b/src/render/rt64_shader_library.cpp
 @@ -19,6 +19,7 @@
@@ -6829,8 +6859,36 @@ index d1c5273..b4d8e15 100644
          // Raytracing compose.
          {
              RaytracingComposeDescriptorSet descriptorSet(samplerLibrary);
+@@ -618,6 +635,27 @@ namespace RT64 {
+             pipelineDesc.pixelShader = pixelShader.get();
+             pipelineDesc.pipelineLayout = videoInterfacePixel.pipelineLayout.get();
+             videoInterfacePixel.pipeline = device->createGraphicsPipeline(pipelineDesc);
++
++            // Conker: the same shader blended over the target, for a UI drawn into a cleared
++            // target (its color is premultiplied by its alpha).
++            layoutBuilder.begin();
++            layoutBuilder.addPushConstant(0, 0, sizeof(interop::VideoInterfaceCB), RenderShaderStageFlag::PIXEL);
++            layoutBuilder.addDescriptorSet(linearDescriptorSet);
++            layoutBuilder.end();
++            videoInterfaceOverlay.pipelineLayout = layoutBuilder.create(device);
++
++            pipelineDesc.pixelShader = regularShader.get();
++            pipelineDesc.pipelineLayout = videoInterfaceOverlay.pipelineLayout.get();
++            pipelineDesc.renderTargetBlend[0] = RenderBlendDesc {
++                .blendEnabled = true,
++                .srcBlend = RenderBlend::ONE,
++                .dstBlend = RenderBlend::INV_SRC_ALPHA,
++                .blendOp = RenderBlendOperation::ADD,
++                .srcBlendAlpha = RenderBlend::ONE,
++                .dstBlendAlpha = RenderBlend::INV_SRC_ALPHA,
++                .blendOpAlpha = RenderBlendOperation::ADD
++            };
++            videoInterfaceOverlay.pipeline = device->createGraphicsPipeline(pipelineDesc);
+         }
+     }
+ 
 diff --git a/src/render/rt64_shader_library.h b/src/render/rt64_shader_library.h
-index 641f3ec..28b37fb 100644
+index 641f3ec..0886d17 100644
 --- a/src/render/rt64_shader_library.h
 +++ b/src/render/rt64_shader_library.h
 @@ -20,6 +20,7 @@ namespace RT64 {
@@ -6841,9 +6899,18 @@ index 641f3ec..28b37fb 100644
          ShaderRecord compose;
          ShaderRecord debug;
          ShaderRecord fbChangesClear;
+@@ -57,6 +58,8 @@ namespace RT64 {
+         ShaderRecord videoInterfaceLinear;
+         ShaderRecord videoInterfaceNearest;
+         ShaderRecord videoInterfacePixel;
++        // Conker: the linear VI draw blended over what is there (a premultiplied UI overlay).
++        ShaderRecord videoInterfaceOverlay;
+ 
+         ShaderLibrary(bool usesHDR, bool usesHardwareResolve);
+         ~ShaderLibrary();
 diff --git a/src/render/rt64_stereo_auto_convergence.cpp b/src/render/rt64_stereo_auto_convergence.cpp
 new file mode 100644
-index 0000000..e0e6eb0
+index 0000000..0c5f4e3
 --- /dev/null
 +++ b/src/render/rt64_stereo_auto_convergence.cpp
 @@ -0,0 +1,99 @@
@@ -6948,7 +7015,7 @@ index 0000000..e0e6eb0
 +}
 diff --git a/src/render/rt64_stereo_auto_convergence.h b/src/render/rt64_stereo_auto_convergence.h
 new file mode 100644
-index 0000000..3f27bba
+index 0000000..beaa16b
 --- /dev/null
 +++ b/src/render/rt64_stereo_auto_convergence.h
 @@ -0,0 +1,66 @@
@@ -7019,7 +7086,7 @@ index 0000000..3f27bba
 +    };
 +}
 diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp
-index 0848f3e..b99178d 100644
+index 0848f3e..c92ef24 100644
 --- a/src/render/rt64_texture_cache.cpp
 +++ b/src/render/rt64_texture_cache.cpp
 @@ -23,6 +23,17 @@
@@ -7261,7 +7328,7 @@ index 9131697..9c74131 100644
          void reloadReplacements(bool clearQueue, uint64_t exclusiveDbHash = 0);
          bool loadReplacementDirectory(const ReplacementDirectory &replacementDirectory);
 diff --git a/src/render/rt64_vi_renderer.cpp b/src/render/rt64_vi_renderer.cpp
-index b4ff4e9..863e57e 100644
+index b4ff4e9..ccc2202 100644
 --- a/src/render/rt64_vi_renderer.cpp
 +++ b/src/render/rt64_vi_renderer.cpp
 @@ -4,10 +4,62 @@
@@ -7327,16 +7394,26 @@ index b4ff4e9..863e57e 100644
      // VIRenderer
  
      VIRenderer::VIRenderer() { }
-@@ -44,7 +96,7 @@ namespace RT64 {
+@@ -44,7 +96,8 @@ namespace RT64 {
      void VIRenderer::render(const RenderParams &p) {
          const ShaderRecord *shader = nullptr;
          const RenderSampler *sampler = nullptr;
 -        switch (p.filtering) {
++        const bool overlay = p.blitTexture && p.overlayBlend;
 +        switch (p.blitTexture ? UserConfiguration::Filtering::Linear : p.filtering) {
          case UserConfiguration::Filtering::Nearest:
              shader = &p.shaderLibrary->videoInterfaceNearest;
              sampler = p.shaderLibrary->samplerLibrary.nearest.borderBorder.get();
-@@ -65,28 +117,136 @@ namespace RT64 {
+@@ -55,7 +108,7 @@ namespace RT64 {
+             break;
+         case UserConfiguration::Filtering::Linear:
+         default:
+-            shader = &p.shaderLibrary->videoInterfaceLinear;
++            shader = overlay ? &p.shaderLibrary->videoInterfaceOverlay : &p.shaderLibrary->videoInterfaceLinear;
+             sampler = p.shaderLibrary->samplerLibrary.linear.borderBorder.get();
+             break;
+         }
+@@ -65,28 +118,144 @@ namespace RT64 {
              descriptorSetSampler = sampler;
          }
  
@@ -7405,6 +7482,7 @@ index b4ff4e9..863e57e 100644
 +
          pushConstants.textureResolution = { float(p.textureWidth), float(p.textureHeight) };
 -        pushConstants.gamma = p.vi->gamma();
++        pushConstants.overlayMode = overlay ? 1 : 0;
 +
 +        // Conker: stereoscopy. Side-by-side and cross-eye are two half-width draws of the
 +        // squashed image; top-and-bottom is the same with half-height draws (the left eye
@@ -7458,6 +7536,13 @@ index b4ff4e9..863e57e 100644
 +                    eyeScissor.right = scissor.right / 2 + eye * halfWidth;
 +                }
 +
++                // A UI overlay's per-eye shift: the eye's image is whichever of the pair it
++                // shows, and the shift moves the overlay apart the way a far object is.
++                if (overlay && (p.overlayShift != 0.0f)) {
++                    const float shiftPixels = (useRightEye ? 1.0f : -1.0f) * p.overlayShift * eyeViewport.width * 0.5f;
++                    eyeViewport.x += shiftPixels;
++                }
++
 +                p.commandList->setGraphicsDescriptorSet(eyeSet->get(), 0);
 +                p.commandList->setViewports(eyeViewport);
 +                p.commandList->setScissors(eyeScissor);
@@ -7481,7 +7566,7 @@ index b4ff4e9..863e57e 100644
          // We define three different coordinate spaces to work with to translate the VI parameters into the Window.
          //
          // VideoSD: This corresponds to the SD TV Scanline space, which is what the VI natively works on.
-@@ -102,12 +256,23 @@ namespace RT64 {
+@@ -102,12 +271,23 @@ namespace RT64 {
          // specified by the VI.
          const hlslpp::float2 sdSize = removeBlackBorders ? hlslpp::float2(vi.fbSize()) : hlslpp::float2(320.0f, 240.0f);
          const hlslpp::float2 hdSize = computeHDSize(sdSize, resolutionScale, downsamplingScale);
@@ -7507,10 +7592,10 @@ index b4ff4e9..863e57e 100644
          hlslpp::float2 topLeftViewport = fromSDtoHD({ float(viViewRect.x), float(viViewRect.y) }, sdSize, hdSize);
          hlslpp::float2 bottomRightViewport = fromSDtoHD({ float(viViewRect.x + viViewRect.z), float(viViewRect.y + viViewRect.w) }, sdSize, hdSize);
 diff --git a/src/render/rt64_vi_renderer.h b/src/render/rt64_vi_renderer.h
-index 8a3782a..9bd9a8a 100644
+index 8a3782a..a414dfd 100644
 --- a/src/render/rt64_vi_renderer.h
 +++ b/src/render/rt64_vi_renderer.h
-@@ -11,14 +11,55 @@
+@@ -11,14 +11,62 @@
  #include "rt64_shader_library.h"
  
  namespace RT64 {
@@ -7563,10 +7648,17 @@ index 8a3782a..9bd9a8a 100644
 +            // the swap chain, or, with a side-by-side, cross-eye or top-and-bottom stereoMode,
 +            // filling each eye's half with it. Used to give both eyes the same UI overlay.
 +            bool blitTexture = false;
++            // Conker: with blitTexture, the texture is a UI overlay drawn into a cleared target
++            // (color premultiplied by alpha): blend it over what each half holds instead of
++            // replacing it. overlayShift is the separation (a fraction of the eye's width,
++            // half of the NDC range) the overlay is moved apart by per eye: the left eye's
++            // copy to the left, the right eye's to the right, so it sits behind the screen.
++            bool overlayBlend = false;
++            float overlayShift = 0.0f;
              const RenderSwapChain *swapChain = nullptr;
              const ShaderLibrary *shaderLibrary = nullptr;
              RenderFormat textureFormat = RenderFormat::UNKNOWN;
-@@ -35,5 +71,6 @@ namespace RT64 {
+@@ -35,5 +83,6 @@ namespace RT64 {
          ~VIRenderer();
          void render(const RenderParams &p);
          static void getViewportAndScissor(const RenderSwapChain *swapChain, const VI &vi, hlslpp::float2 resolutionScale, uint32_t downsamplingScale, bool removeBlackBorders, RenderViewport &viewport, RenderRect &scissor);
@@ -7575,10 +7667,10 @@ index 8a3782a..9bd9a8a 100644
  };
 \ No newline at end of file
 diff --git a/src/rhi/rt64_render_hooks.cpp b/src/rhi/rt64_render_hooks.cpp
-index 2e60745..01be99b 100644
+index 2e60745..005501e 100644
 --- a/src/rhi/rt64_render_hooks.cpp
 +++ b/src/rhi/rt64_render_hooks.cpp
-@@ -4,10 +4,14 @@
+@@ -4,10 +4,16 @@
  
  #include "rt64_render_hooks.h"
  
@@ -7590,10 +7682,12 @@ index 2e60745..01be99b 100644
      static RenderHookDeinit *deinit = nullptr;
 +    // Written by the present thread, read by whichever thread feeds the UI its input.
 +    static std::atomic<RenderHookUILayout> uiLayout = RenderHookUILayout::Whole;
++    static std::atomic<bool> uiOverlayOnly = false;
++    static std::atomic<float> uiFarShift = 0.0f;
  
      RenderHookInit *GetRenderHookInit() {
          return init;
-@@ -21,6 +25,14 @@ namespace RT64 {
+@@ -21,6 +27,30 @@ namespace RT64 {
          return deinit;
      }
  
@@ -7605,11 +7699,27 @@ index 2e60745..01be99b 100644
 +        uiLayout.store(layout);
 +    }
 +
++    bool GetRenderHookUIOverlayOnly() {
++        return uiOverlayOnly.load();
++    }
++
++    void SetRenderHookUIOverlayOnly(bool overlayOnly) {
++        uiOverlayOnly.store(overlayOnly);
++    }
++
++    float GetRenderHookUIFarShift() {
++        return uiFarShift.load();
++    }
++
++    void SetRenderHookUIFarShift(float farShift) {
++        uiFarShift.store(farShift);
++    }
++
      void SetRenderHooks(RenderHookInit *init_, RenderHookDraw *draw_, RenderHookDeinit *deinit_) {
          init = init_;
          draw = draw_;
 diff --git a/src/rhi/rt64_render_hooks.h b/src/rhi/rt64_render_hooks.h
-index be01701..759a2a7 100644
+index be01701..3db224d 100644
 --- a/src/rhi/rt64_render_hooks.h
 +++ b/src/rhi/rt64_render_hooks.h
 @@ -8,7 +8,10 @@
@@ -7624,7 +7734,7 @@ index be01701..759a2a7 100644
      using RenderHookDeinit = void();
  
      RenderHookInit *GetRenderHookInit();
-@@ -16,4 +19,19 @@ namespace RT64 {
+@@ -16,4 +19,31 @@ namespace RT64 {
      RenderHookDeinit *GetRenderHookDeinit();
  
      void SetRenderHooks(RenderHookInit *init, RenderHookDraw *draw, RenderHookDeinit *deinit);
@@ -7643,6 +7753,18 @@ index be01701..759a2a7 100644
 +
 +    RenderHookUILayout GetRenderHookUILayout();
 +    void SetRenderHookUILayout(RenderHookUILayout layout);
++
++    // Conker: set by the draw hook each time it runs: whether what it showed takes no input
++    // (an overlay such as the aiming reticle or the FPS counter, not a menu). The half-screen
++    // stereo modes then draw the UI over each eye's own image, keeping the picture in 3D;
++    // a menu is still shown flat, the left eye's image in both halves.
++    bool GetRenderHookUIOverlayOnly();
++    void SetRenderHookUIOverlayOnly(bool overlayOnly);
++
++    // Conker: how far behind the screen the overlay is put, 0 to 1 (1: as far as the
++    // background, where the game's shots land). Set by the aiming reticle.
++    float GetRenderHookUIFarShift();
++    void SetRenderHookUIFarShift(float farShift);
  };
 diff --git a/src/shaders/ConkerBlurCS.hlsl b/src/shaders/ConkerBlurCS.hlsl
 new file mode 100644
@@ -7719,10 +7841,10 @@ index 0000000..1568b7b
 +    }
 +}
 diff --git a/src/shaders/VideoInterfacePS.hlsl b/src/shaders/VideoInterfacePS.hlsl
-index 3f33475..6eefe1e 100644
+index 3f33475..a65f806 100644
 --- a/src/shaders/VideoInterfacePS.hlsl
 +++ b/src/shaders/VideoInterfacePS.hlsl
-@@ -7,15 +7,25 @@
+@@ -7,35 +7,95 @@
  [[vk::push_constant]] ConstantBuffer<VideoInterfaceCB> gConstants : register(b0);
  Texture2D<float4> gInput : register(t1);
  SamplerState gSampler : register(s2);
@@ -7739,6 +7861,8 @@ index 3f33475..6eefe1e 100644
 -    float4 sampledColor = gInput.SampleLevel(gSampler, clamp(uv, HalfPixel, LowerRight - HalfPixel), 0);
 +    float4 sampledColor = input.SampleLevel(gSampler, clamp(uv, HalfPixel, LowerRight - HalfPixel), 0);
      float4 gammaCorrectedColor = pow(sampledColor, gConstants.gamma);
+-    gammaCorrectedColor.rgb *= max(1.0f - outsideBorder.x - outsideBorder.y, 0.0f);
+-    gammaCorrectedColor.a = 1.0f;
 +    // Conker: the stereo modes' gamma lift. A power curve keeps 0 at 0 and 1 at 1, so it
 +    // brightens the midtones and shadows without clipping anything.
 +    gammaCorrectedColor.rgb = pow(saturate(gammaCorrectedColor.rgb), gConstants.outputGammaInv);
@@ -7747,10 +7871,13 @@ index 3f33475..6eefe1e 100644
 +    // black floor leaves room for displays that cancel crosstalk by subtracting the other eye.
 +    gammaCorrectedColor.rgb = (gammaCorrectedColor.rgb - 0.5f) * gConstants.ghostContrast + 0.5f;
 +    gammaCorrectedColor.rgb = gammaCorrectedColor.rgb * (1.0f - gConstants.ghostBlackFloor) + gConstants.ghostBlackFloor;
-     gammaCorrectedColor.rgb *= max(1.0f - outsideBorder.x - outsideBorder.y, 0.0f);
-     gammaCorrectedColor.a = 1.0f;
++    const float visible = max(1.0f - outsideBorder.x - outsideBorder.y, 0.0f);
++    gammaCorrectedColor.rgb *= visible;
++    // Conker: a UI overlay keeps its alpha (its color is premultiplied by it); an image is opaque.
++    gammaCorrectedColor.a = (gConstants.overlayMode != 0) ? (sampledColor.a * visible) : 1.0f;
      return gammaCorrectedColor;
-@@ -24,18 +29,66 @@ float4 SampleInput(float2 uv) {
+ }
+ 
  //
  // Sourced from https://www.shadertoy.com/view/csX3RH
  //
@@ -7825,10 +7952,10 @@ index 3f33475..6eefe1e 100644
 +    return SampleInput(gInput, inputUV);
 +}
 diff --git a/src/shared/rt64_video_interface.h b/src/shared/rt64_video_interface.h
-index b51cf09..b04aa83 100644
+index b51cf09..52c098a 100644
 --- a/src/shared/rt64_video_interface.h
 +++ b/src/shared/rt64_video_interface.h
-@@ -13,6 +13,22 @@ namespace interop {
+@@ -13,6 +13,24 @@ namespace interop {
          float2 videoResolution;
          float2 textureResolution;
          float gamma;
@@ -7848,6 +7975,8 @@ index b51cf09..b04aa83 100644
 +        // a fraction (0 is off).
 +        float ghostContrast;
 +        float ghostBlackFloor;
++        // Conker: 1 draws a UI overlay (premultiplied alpha, kept as it is), 0 an opaque image.
++        int overlayMode;
      };
  #ifdef HLSL_CPU
  };
