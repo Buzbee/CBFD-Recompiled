@@ -2317,3 +2317,55 @@ index a7954c7..bfd6501 100644
  void renderer::RT64Context::shutdown() {
      if (app != nullptr) {
          app->end();
+diff --git a/recompinput/src/input_events.cpp b/recompinput/src/input_events.cpp
+index c76a1dc..ba87b5a 100644
+--- a/recompinput/src/input_events.cpp
++++ b/recompinput/src/input_events.cpp
+@@ -4,6 +4,39 @@
+ #include "recompinput/profiles.h"
+ #include "recompui/config.h"
+ #include "ultramodern/ultramodern.hpp"
++#include <string>
++
++// Xbox Share and the PlayStation touchpad click are SDL's MISC1 and TOUCHPAD buttons. Some drivers report them only as
++// extra joystick buttons that the controller mapping leaves out, so they never reach the binding screen. When the
++// mapping lacks one of them and the joystick has the button, append it to the mapping (Xbox: joystick button 11 for
++// Share; PlayStation: button 15 for the touchpad), which SDL applies to the open controller.
++static void add_extra_button_mappings(SDL_GameController* controller) {
++    SDL_Joystick* joystick = SDL_GameControllerGetJoystick(controller);
++    if (joystick == nullptr) {
++        return;
++    }
++    const int button_count = SDL_JoystickNumButtons(joystick);
++    const SDL_GameControllerType type = SDL_GameControllerGetType(controller);
++    const bool is_xbox = type == SDL_CONTROLLER_TYPE_XBOXONE || type == SDL_CONTROLLER_TYPE_XBOX360;
++    const bool is_playstation = type == SDL_CONTROLLER_TYPE_PS4 || type == SDL_CONTROLLER_TYPE_PS5;
++    std::string extra;
++    if (is_xbox && button_count > 11 && !SDL_GameControllerHasButton(controller, SDL_CONTROLLER_BUTTON_MISC1)) {
++        extra += ",misc1:b11";
++    }
++    if (is_playstation && button_count > 15 && !SDL_GameControllerHasButton(controller, SDL_CONTROLLER_BUTTON_TOUCHPAD)) {
++        extra += ",touchpad:b15";
++    }
++    if (extra.empty()) {
++        return;
++    }
++    char* mapping = SDL_GameControllerMapping(controller);
++    if (mapping == nullptr) {
++        return;
++    }
++    std::string full = std::string(mapping) + extra;
++    SDL_free(mapping);
++    SDL_GameControllerAddMapping(full.c_str());
++}
+ 
+ static struct {
+     std::list<std::filesystem::path> files_dropped;
+@@ -76,6 +109,7 @@ bool sdl_event_filter(void* userdata, SDL_Event* event) {
+         SDL_GameController* controller = SDL_GameControllerOpen(controller_event->which);
+         printf("Controller added: %d\n", controller_event->which);
+         if (controller != nullptr) {
++            add_extra_button_mappings(controller);
+             printf("  Instance ID: %d\n", SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)));
+             printf("  Path: %s\n", SDL_JoystickPath(SDL_GameControllerGetJoystick(controller)));
+             recompinput::add_controller_state(SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)), controller);
