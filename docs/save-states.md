@@ -16,6 +16,12 @@ build on.
 | **F5** | Save the game to the current slot |
 | **F7** | Load the current slot |
 | **F6** | Switch to the next slot (1 to 9, then back to 1) |
+| Both triggers (controller) | Save the game to the current slot |
+| Both bumpers (controller) | Load the current slot |
+
+The keys can be rebound, to keys, mouse or controller buttons, in the Controls
+tab's **Hotkeys**; the two controller chords work as well. **Save States** on the
+Graphics tab (On by default) turns all of them off.
 
 A message in the top-left corner confirms each one: "State saved to slot 1",
 "Loaded the state in slot 1", "Save state slot 2".

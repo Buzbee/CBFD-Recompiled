@@ -66,6 +66,15 @@ namespace {
         conker::notices::show(text, replace);
     }
 
+    // Graphics: Save States, On or Off (add_graphics_options): the Hotkeys do nothing while it's Off.
+    const std::string enabled_option = "save_states";
+    enum class Enabled : uint32_t { On, Off };
+
+    bool states_enabled() {
+        recomp::config::Config* config = recompui::config::find_option_config(enabled_option);
+        return config == nullptr || static_cast<Enabled>(std::get<uint32_t>(config->get_option_value(enabled_option))) == Enabled::On;
+    }
+
     constexpr char file_magic[8] = { 'C', 'B', 'F', 'D', 'S', 'T', 'A', 'T' };
     constexpr uint32_t file_version = 1;
     constexpr int slot_count = 9;
@@ -350,6 +359,9 @@ namespace {
 // Off with the netplay settings profile (netplay/profile.cpp): a recording, a replay or a netplay match
 // goes on from boot.
 void conker::save_states::save() {
+    if (!states_enabled()) {
+        return;
+    }
     if (conker::netplay_profile::active()) {
         conker::notices::show("Save states are off in netplay and while recording or replaying");
         return;
@@ -358,6 +370,9 @@ void conker::save_states::save() {
 }
 
 void conker::save_states::load() {
+    if (!states_enabled()) {
+        return;
+    }
     if (conker::netplay_profile::active()) {
         conker::notices::show("Save states are off in netplay and while recording or replaying");
         return;
@@ -366,6 +381,9 @@ void conker::save_states::load() {
 }
 
 void conker::save_states::next_slot() {
+    if (!states_enabled()) {
+        return;
+    }
     current_slot = current_slot % slot_count + 1;
     notify_done("Save state slot " + std::to_string(current_slot.load()), true);
 }
@@ -380,6 +398,18 @@ void conker::save_states::add_options(recomp::config::Config& config) {
         "With <recomp-color primary>Off</recomp-color> they aren't shown; a line saying one couldn't be saved or loaded "
         "still is. The keys are the Controls tab's Hotkeys, to bind them to others or to buttons.",
         choices, Notifications::On);
+}
+
+void conker::save_states::add_graphics_options(recomp::config::Config& config) {
+    static const std::vector<recomp::config::ConfigOptionEnumOption> choices = {
+        {Enabled::On, "On", "On"},
+        {Enabled::Off, "Off", "Off"},
+    };
+    config.add_enum_option(enabled_option, "Save States",
+        "Save states, as in an emulator: the Controls tab's Hotkeys Save State (F5), Load State (F7) and Next Save State "
+        "Slot (F6). With <recomp-color primary>Off</recomp-color> they do nothing. A state is a file in the savestates "
+        "folder beside the settings; see docs/save-states.md.",
+        choices, Enabled::On);
 }
 
 void conker::save_states::wait_for_writes() {
