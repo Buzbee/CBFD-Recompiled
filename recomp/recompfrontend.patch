@@ -219,7 +219,7 @@ index c76a1dc..7247bb9 100644
          queue_if_enabled(event);
          break;
 diff --git a/recompinput/src/input_mapping.cpp b/recompinput/src/input_mapping.cpp
-index bfcfef4..133cb07 100644
+index bfcfef4..ea813f3 100644
 --- a/recompinput/src/input_mapping.cpp
 +++ b/recompinput/src/input_mapping.cpp
 @@ -5,22 +5,22 @@ namespace recompinput {
@@ -295,7 +295,7 @@ index bfcfef4..133cb07 100644
          { GameInput::DPAD_LEFT,      { InputField::controller_digital(SDL_CONTROLLER_BUTTON_DPAD_LEFT) } },
          { GameInput::DPAD_RIGHT,     { InputField::controller_digital(SDL_CONTROLLER_BUTTON_DPAD_RIGHT) } },
          { GameInput::DPAD_UP,        { InputField::controller_digital(SDL_CONTROLLER_BUTTON_DPAD_UP) } },
-@@ -56,7 +64,7 @@ namespace recompinput {
+@@ -56,10 +64,16 @@ namespace recompinput {
  
          { GameInput::TOGGLE_MENU,    { InputField::controller_digital(SDL_CONTROLLER_BUTTON_BACK) } },
          { GameInput::ACCEPT_MENU,    { InputField::controller_digital(SDL_CONTROLLER_BUTTON_SOUTH) } },
@@ -304,7 +304,16 @@ index bfcfef4..133cb07 100644
          { GameInput::APPLY_MENU,     { InputField::controller_digital(SDL_CONTROLLER_BUTTON_NORTH), InputField::controller_digital(SDL_CONTROLLER_BUTTON_START) } },
          { GameInput::TAB_LEFT_MENU,  { InputField::controller_digital(SDL_CONTROLLER_BUTTON_LEFTSHOULDER) } },
          { GameInput::TAB_RIGHT_MENU, { InputField::controller_digital(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) } },
-@@ -96,4 +104,32 @@ namespace recompinput {
++
++        // The save state actions' defaults are combos of both slots: both triggers save, both bumpers load, and the
++        // left stick's click with the D-pad right picks the next slot (Back opens the menu).
++        { GameInput::SAVE_STATE,      { InputField::controller_analog(SDL_CONTROLLER_AXIS_TRIGGERLEFT, true), InputField::controller_analog(SDL_CONTROLLER_AXIS_TRIGGERRIGHT, true) } },
++        { GameInput::LOAD_STATE,      { InputField::controller_digital(SDL_CONTROLLER_BUTTON_LEFTSHOULDER), InputField::controller_digital(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) } },
++        { GameInput::NEXT_STATE_SLOT, { InputField::controller_digital(SDL_CONTROLLER_BUTTON_LEFTSTICK), InputField::controller_digital(SDL_CONTROLLER_BUTTON_DPAD_RIGHT) } },
+     };
+ 
+     // Flag to prevent the base game from changing default mappings after they have been used.
+@@ -96,4 +110,32 @@ namespace recompinput {
          }
          default_n64_mappings_keyboard[input] = fields;
      }
@@ -450,16 +459,16 @@ index 03ed871..aebc9c0 100644
 +    }
  }
 diff --git a/recompinput/src/input_types.cpp b/recompinput/src/input_types.cpp
-index c6786e6..2e249f8 100644
+index c6786e6..3502e28 100644
 --- a/recompinput/src/input_types.cpp
 +++ b/recompinput/src/input_types.cpp
 @@ -23,6 +23,10 @@ constexpr std::array<std::string, num_game_inputs> get_default_game_input_descri
      descriptions[static_cast<size_t>(GameInput::APPLY_MENU)] = "In the recomp interface, if changes are made to a configuration that requires applying your settings, this will apply the current changes.";
      descriptions[static_cast<size_t>(GameInput::TAB_LEFT_MENU)] = "In the recomp interface, switches the active tab to the one on the left of the current tab.";
      descriptions[static_cast<size_t>(GameInput::TAB_RIGHT_MENU)] = "In the recomp interface, switches the active tab to the one on the right of the current tab.";
-+    descriptions[static_cast<size_t>(GameInput::SAVE_STATE)] = "Saves the game exactly as it is to the current save state slot.";
-+    descriptions[static_cast<size_t>(GameInput::LOAD_STATE)] = "Loads the game back from the current save state slot.";
-+    descriptions[static_cast<size_t>(GameInput::NEXT_STATE_SLOT)] = "Picks the next of the nine save state slots.";
++    descriptions[static_cast<size_t>(GameInput::SAVE_STATE)] = "Saves the game exactly as it is to the current save state slot. Bind both controller slots to make a two-button combo (its style is set in the Graphics tab).";
++    descriptions[static_cast<size_t>(GameInput::LOAD_STATE)] = "Loads the game back from the current save state slot. Bind both controller slots to make a two-button combo (its style is set in the Graphics tab).";
++    descriptions[static_cast<size_t>(GameInput::NEXT_STATE_SLOT)] = "Picks the next of the nine save state slots. Bind both controller slots to make a two-button combo (its style is set in the Graphics tab).";
 +    descriptions[static_cast<size_t>(GameInput::TOGGLE_TEXTURE_PACK)] = "Switches between the texture pack and the game's own textures, to compare them.";
  #undef DEFINE_INPUT
      return descriptions;

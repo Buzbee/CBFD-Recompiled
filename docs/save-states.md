@@ -18,10 +18,16 @@ build on.
 | **F6** | Switch to the next slot (1 to 9, then back to 1) |
 | Both triggers (controller) | Save the game to the current slot |
 | Both bumpers (controller) | Load the current slot |
+| Left stick's click and D-pad right (controller) | Switch to the next slot |
 
-The keys can be rebound, to keys, mouse or controller buttons, in the Controls
-tab's **Hotkeys**; the two controller chords work as well. **Save States** on the
-Graphics tab (On by default) turns all of them off.
+All of them are the Controls tab's **Hotkeys** and can be rebound, to keys, mouse
+or controller buttons. The controller ones are defaults of that tab, not built in:
+binding a button there replaces them. An action's two controller slots make one
+two-button combo when both are bound (one slot alone is a single button), and the
+Graphics tab's **Save State Combo**, **Load State Combo** and **Next Slot Combo**
+choose whether it is pressed *Together* (both buttons go down within 150 ms of each
+other) or *Hold First* (hold the first button, then press the second). **Save
+States** on the Graphics tab (On by default) turns all of them off.
 
 A message in the top-left corner confirms each one: "State saved to slot 1",
 "Loaded the state in slot 1", "Save state slot 2".

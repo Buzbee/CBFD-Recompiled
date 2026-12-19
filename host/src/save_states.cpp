@@ -27,6 +27,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <iterator>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -74,6 +75,18 @@ namespace {
         recomp::config::Config* config = recompui::config::find_option_config(enabled_option);
         return config == nullptr || static_cast<Enabled>(std::get<uint32_t>(config->get_option_value(enabled_option))) == Enabled::On;
     }
+
+    // Graphics: how each action's controller combo is pressed (add_graphics_options).
+    enum class ComboStyle : uint32_t { Together, HoldFirst };
+    struct ComboOption {
+        const char* key;
+        const char* name;
+    };
+    const ComboOption combo_options[] = {
+        { "save_state_combo", "Save State Combo" },
+        { "load_state_combo", "Load State Combo" },
+        { "next_slot_combo", "Next Slot Combo" },
+    };
 
     constexpr char file_magic[8] = { 'C', 'B', 'F', 'D', 'S', 'T', 'A', 'T' };
     constexpr uint32_t file_version = 1;
@@ -410,6 +423,29 @@ void conker::save_states::add_graphics_options(recomp::config::Config& config) {
         "Slot (F6). With <recomp-color primary>Off</recomp-color> they do nothing. A state is a file in the savestates "
         "folder beside the settings; see docs/save-states.md.",
         choices, Enabled::On);
+
+    // How each action's controller combo (both of its binding slots, in the Controls tab) is pressed.
+    static const std::vector<recomp::config::ConfigOptionEnumOption> combo_choices = {
+        {ComboStyle::Together, "Together", "Together"},
+        {ComboStyle::HoldFirst, "Hold First", "Hold First"},
+    };
+    for (const ComboOption& combo : combo_options) {
+        config.add_enum_option(combo.key, combo.name,
+            "How the controller combo is pressed, when both controller slots of the action are bound in the Controls tab. "
+            "<br/><recomp-color primary>Together</recomp-color>: both buttons go down at the same time. "
+            "<recomp-color primary>Hold First</recomp-color>: hold the first button, then press the second. "
+            "One button alone just presses it.",
+            combo_choices, ComboStyle::Together);
+    }
+}
+
+bool conker::save_states::combo_hold_first(int action) {
+    if (action < 0 || action >= (int)std::size(combo_options)) {
+        return false;
+    }
+    recomp::config::Config* config = recompui::config::find_option_config(combo_options[action].key);
+    return config != nullptr &&
+        static_cast<ComboStyle>(std::get<uint32_t>(config->get_option_value(combo_options[action].key))) == ComboStyle::HoldFirst;
 }
 
 void conker::save_states::wait_for_writes() {

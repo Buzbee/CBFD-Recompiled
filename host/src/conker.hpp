@@ -568,8 +568,12 @@ namespace conker {
         void wait_for_writes();
         // On the General tab (conker_config.cpp): Save State Notifications (issue #133).
         void add_options(recomp::config::Config& config);
-        // On the Graphics tab (conker_config.cpp): Save States, On or Off. Off, the Hotkeys do nothing.
+        // On the Graphics tab (conker_config.cpp): Save States, On or Off. Off, the Hotkeys do nothing; and how each
+        // action's controller combo (both of its binding slots) is pressed.
         void add_graphics_options(recomp::config::Config& config);
+        // Whether the combo of an action (0 Save State, 1 Load State, 2 Next Save State Slot) is pressed by holding the
+        // first button and then pressing the second, and not both at the same time (Graphics).
+        bool combo_hold_first(int action);
     }
 
     // fps_counter.cpp: Show FPS, the frame rate counter.

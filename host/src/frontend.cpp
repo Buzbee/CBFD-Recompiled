@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <fstream>
 #include <mutex>
@@ -630,73 +631,108 @@ namespace {
         return field.input_type == recompinput::InputType::Keyboard || field.input_type == recompinput::InputType::Mouse;
     }
 
-    // Whether one of the Controls tab's Hotkeys is held: player 1's, by its keyboard and mouse bindings, or by
-    // its controller bindings on the first controller (or the mouse, bound there).
-    bool hotkey_held(recompinput::GameInput input) {
+    // How long apart two buttons can go down and still be at the same time, and how long the first button is held
+    // before the second goes down in the other style (ms).
+    constexpr int64_t combo_window_ms = 150;
+
+    // One Hotkey, with what its buttons were doing last frame.
+    struct Hotkey {
+        recompinput::GameInput input;
+        void (*action)();
+        int combo_action;       // which Graphics combo style it has (save_states::combo_hold_first), or -1: at the same time
+        bool key_was_down = false;
+        bool single_was_down[2] = {};
+        bool down[2] = {};
+        int64_t down_at[2] = {};
+        bool both_was_down = false;
+    };
+
+    // Whether the Hotkey acts this frame: player 1's keyboard or mouse binding going down, or its controller binding
+    // going down on the first controller (or the mouse, bound there). When both controller slots are bound it is a
+    // two-button combo, judged when the second button goes down: at the same time (within 150 ms), or with the
+    // first already held 150 ms (the Graphics tab's combo options). One slot alone is a single button.
+    bool hotkey_fires(Hotkey& hotkey, int64_t now_ms) {
         std::array<SDL_GameController*, max_ports> controllers{};
         get_port_controllers(controllers);
         SDL_GameController* controller = controllers[0];
         const int cont_profile = recompinput::profiles::get_sp_controller_profile_index();
         const int kb_profile = recompinput::profiles::get_sp_keyboard_profile_index();
-        // The controller's default for save states, whatever the Controls tab binds: both triggers save, both bumpers
-        // load (a chord, which a binding can't be).
-        if (controller != nullptr) {
-            constexpr Sint16 trigger_down = 16000;
-            if (input == recompinput::GameInput::SAVE_STATE &&
-                SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > trigger_down &&
-                SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > trigger_down) {
-                return true;
-            }
-            if (input == recompinput::GameInput::LOAD_STATE &&
-                SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_LEFTSHOULDER) &&
-                SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) {
-                return true;
+        bool fire = false;
+
+        bool key_down = false;
+        for (size_t i = 0; i < recompinput::num_bindings_per_input && kb_profile >= 0; i++) {
+            const recompinput::InputField& field = recompinput::profiles::get_input_binding(kb_profile, hotkey.input, i);
+            if (is_keyboard_or_mouse(field) && recompinput::get_input_digital(0, field)) {
+                key_down = true;
             }
         }
-        for (size_t i = 0; i < recompinput::num_bindings_per_input; i++) {
-            if (kb_profile >= 0) {
-                const recompinput::InputField& field = recompinput::profiles::get_input_binding(kb_profile, input, i);
-                if (is_keyboard_or_mouse(field) && recompinput::get_input_digital(0, field)) {
-                    return true;
-                }
+        if (key_down && !hotkey.key_was_down) {
+            fire = true;
+        }
+        hotkey.key_was_down = key_down;
+
+        bool bound[2] = {};
+        bool pressed[2] = {};
+        for (size_t i = 0; i < 2 && cont_profile >= 0; i++) {
+            const recompinput::InputField& field = recompinput::profiles::get_input_binding(cont_profile, hotkey.input, i);
+            if (field.input_type == recompinput::InputType::Mouse) {
+                bound[i] = true;
+                pressed[i] = recompinput::get_input_digital(0, field);
             }
-            if (cont_profile >= 0) {
-                const recompinput::InputField& field = recompinput::profiles::get_input_binding(cont_profile, input, i);
-                if (field.input_type == recompinput::InputType::Mouse) {
-                    if (recompinput::get_input_digital(0, field)) {
-                        return true;
-                    }
-                }
-                else if (field.input_type != recompinput::InputType::None && controller != nullptr && controller_field_digital(controller, field)) {
-                    return true;
-                }
+            else if (field.input_type != recompinput::InputType::None) {
+                bound[i] = true;
+                pressed[i] = controller != nullptr && controller_field_digital(controller, field);
             }
         }
-        return false;
+
+        if (bound[0] && bound[1]) {
+            for (size_t i = 0; i < 2; i++) {
+                if (pressed[i] && !hotkey.down[i]) {
+                    hotkey.down_at[i] = now_ms;
+                }
+                hotkey.down[i] = pressed[i];
+            }
+            const bool both = pressed[0] && pressed[1];
+            if (both && !hotkey.both_was_down) {
+                const int64_t gap = hotkey.down_at[1] - hotkey.down_at[0];
+                const bool hold_first = hotkey.combo_action >= 0 && conker::save_states::combo_hold_first(hotkey.combo_action);
+                if (hold_first ? gap >= combo_window_ms : (gap <= combo_window_ms && gap >= -combo_window_ms)) {
+                    fire = true;
+                }
+            }
+            hotkey.both_was_down = both;
+            hotkey.single_was_down[0] = hotkey.single_was_down[1] = false;
+        }
+        else {
+            for (size_t i = 0; i < 2; i++) {
+                if (pressed[i] && !hotkey.single_was_down[i]) {
+                    fire = true;
+                }
+                hotkey.single_was_down[i] = pressed[i];
+                hotkey.down[i] = false;
+            }
+            hotkey.both_was_down = false;
+        }
+        return fire;
     }
 
     // The Hotkeys, each frame on the main thread: each acts as it's pressed (not again until it's let go),
     // while the game runs and no menu is open.
     void update_hotkeys() {
         using recompinput::GameInput;
-        struct Hotkey {
-            GameInput input;
-            void (*action)();
-            bool held;
-        };
         static Hotkey hotkeys[] = {
-            { GameInput::SAVE_STATE, conker::save_states::save, false },
-            { GameInput::LOAD_STATE, conker::save_states::load, false },
-            { GameInput::NEXT_STATE_SLOT, conker::save_states::next_slot, false },
-            { GameInput::TOGGLE_TEXTURE_PACK, conker::texture_packs::toggle_originals, false },
+            { GameInput::SAVE_STATE, conker::save_states::save, 0 },
+            { GameInput::LOAD_STATE, conker::save_states::load, 1 },
+            { GameInput::NEXT_STATE_SLOT, conker::save_states::next_slot, 2 },
+            { GameInput::TOGGLE_TEXTURE_PACK, conker::texture_packs::toggle_originals, -1 },
         };
+        const int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
         const bool active = ultramodern::is_game_started() && !recompinput::game_input_disabled();
         for (Hotkey& hotkey : hotkeys) {
-            const bool held = active && hotkey_held(hotkey.input);
-            if (held && !hotkey.held) {
+            // Judged every frame, so a button held while a menu is open doesn't act when it closes.
+            if (hotkey_fires(hotkey, now_ms) && active) {
                 hotkey.action();
             }
-            hotkey.held = held;
         }
     }
 

@@ -445,8 +445,9 @@ the settings' Quit prompt: the program restarts at the launcher.
 - **Save states**: F5 saves the game exactly as it is, F7 loads it back, F6
   picks the next of the nine slots (rebind them, to keys, mouse or controller
   buttons, in the Controls tab's **Hotkeys**). They never touch the game's own saves. See
-  [docs/save-states.md](docs/save-states.md). On a controller, both triggers save and both bumpers
-  load whatever is bound. **Save States** on the Graphics tab turns them all off (On by default).
+  [docs/save-states.md](docs/save-states.md). On a controller, the defaults are both triggers to save, both bumpers
+  to load and the left stick's click with the D-pad right for the next slot; binding both controller slots of an action
+  makes a two-button combo, pressed together or by holding the first button first (the Graphics tab's combo options). **Save States** on the Graphics tab turns them all off (On by default).
   **Save State Notifications** on the
   General tab turns off the line in the corner saying a state was saved or loaded,
   or another slot picked (one saying it couldn't be still shows).
