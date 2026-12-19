@@ -638,6 +638,21 @@ namespace {
         SDL_GameController* controller = controllers[0];
         const int cont_profile = recompinput::profiles::get_sp_controller_profile_index();
         const int kb_profile = recompinput::profiles::get_sp_keyboard_profile_index();
+        // The controller's default for save states, whatever the Controls tab binds: both triggers save, both bumpers
+        // load (a chord, which a binding can't be).
+        if (controller != nullptr) {
+            constexpr Sint16 trigger_down = 16000;
+            if (input == recompinput::GameInput::SAVE_STATE &&
+                SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > trigger_down &&
+                SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > trigger_down) {
+                return true;
+            }
+            if (input == recompinput::GameInput::LOAD_STATE &&
+                SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_LEFTSHOULDER) &&
+                SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) {
+                return true;
+            }
+        }
         for (size_t i = 0; i < recompinput::num_bindings_per_input; i++) {
             if (kb_profile >= 0) {
                 const recompinput::InputField& field = recompinput::profiles::get_input_binding(kb_profile, input, i);

@@ -568,6 +568,8 @@ namespace conker {
         void wait_for_writes();
         // On the General tab (conker_config.cpp): Save State Notifications (issue #133).
         void add_options(recomp::config::Config& config);
+        // On the Graphics tab (conker_config.cpp): Save States, On or Off. Off, the Hotkeys do nothing.
+        void add_graphics_options(recomp::config::Config& config);
     }
 
     // fps_counter.cpp: Show FPS, the frame rate counter.
