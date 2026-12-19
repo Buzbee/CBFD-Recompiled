@@ -1,5 +1,11 @@
 The 3D edition of Conker's Bad Fur Day: Recompiled, for Windows, Linux (a tarball and a Flatpak bundle) and macOS. Each eye is rendered with its own camera, not a shifted copy of a flat picture.
 
+## New in this release
+
+- **Save States** (Settings > Graphics, off by default): F5 saves, F7 loads and F6 picks the slot. On a controller, both triggers together save and L1 + R1 load. The keys and the controller combos are rebindable on the Controls tab, and the Combo options choose between pressing two buttons together and holding the first, then pressing the second.
+- **Xbox Share and PlayStation touchpad** buttons can be bound on the Controls tab.
+- **HUD and reticle depth** in 3D: the reticle sits at the depth set by HUD Depth, so the aim lines up with the shot.
+
 ## Stereoscopic 3D
 
 Settings > Graphics > **Stereoscopic 3D**:
