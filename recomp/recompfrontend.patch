@@ -2369,3 +2369,22 @@ index c76a1dc..ba87b5a 100644
              printf("  Instance ID: %d\n", SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)));
              printf("  Path: %s\n", SDL_JoystickPath(SDL_GameControllerGetJoystick(controller)));
              recompinput::add_controller_state(SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)), controller);
+diff --git a/recompui/src/base/ui_state.cpp b/recompui/src/base/ui_state.cpp
+index 277a421..72c6de2 100644
+--- a/recompui/src/base/ui_state.cpp
++++ b/recompui/src/base/ui_state.cpp
+@@ -316,6 +316,14 @@ public:
+             return;
+         }
+ 
++        // The controller took over from the mouse: the cursor hasn't moved, so RmlUi still has the element under it hovered
++        // while the focus moves on, and two options look selected. Let the hover go; moving the mouse sets it again.
++        if (mouse_is_active_changed && !mouse_is_active) {
++            if (Rml::Context* rml_context = current_document->GetContext()) {
++                rml_context->ProcessMouseLeave();
++            }
++        }
++
+         // TODO is this needed?
+         Rml::Element* window_el = current_document->GetElementById("window");
+         if (window_el != nullptr) {
