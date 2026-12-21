@@ -25,7 +25,8 @@
 // - for a camera that isn't full screen (multiplayer's split screen): the middle of the window isn't
 //   the middle of its view. Only player 1's camera counts, as every player's aims in turn.
 //
-// Aiming: Depth (update_aim_depth) also lives here: while that same aiming goes on in the war's levels, the
+// Aiming: Depth (update_aim_depth) also lives here: while that same aiming goes on (unzoomed, in any level or mode: the game's hooks don't tell the tank and
+// grenade launcher from the other guns), the
 // separation RT64 uses is scaled down (the tank's and grenade launcher's reticle and the background are too far
 // apart in depth to look at both), through recompfrontend.patch.
 //
@@ -94,11 +95,6 @@ namespace {
     // The look mode's state of the last aiming frame (no_state for the second aiming mode).
     constexpr uint32_t no_state = 0xFFFFFFFFu;
     std::atomic<uint32_t> last_aim_state = no_state;
-    // Whether the scene of the last aiming frame is one of the war's levels (Aiming: Depth below).
-    std::atomic<bool> last_aim_war = false;
-    constexpr uint32_t scene_in_play_address = 0x800BE9F0;
-    constexpr uint32_t game_state_address = 0x8008FDD4;  // gGameState
-    constexpr uint32_t war_first_scene = 0x8A, war_last_scene = 0xA5;
 
     std::atomic<bool> ui_ready = false;
     bool created = false;
@@ -265,11 +261,6 @@ namespace {
             read_float(rdram, view, camera_top) <= 4.0f && read_float(rdram, view, camera_bottom) >= 210.0f;
         last_aim_shown = !zoomed && full_screen;
         last_aim_state = state;
-        const uint32_t scene = (uint32_t)MEM_W(0, (gpr)(int32_t)scene_in_play_address);
-        // The war's story scenes, or a multiplayer Tank (1) or War (9-10) match: the game state's +0x42 (achievement_play.cpp).
-        const uint32_t state = (uint32_t)MEM_W(0, (gpr)(int32_t)game_state_address);
-        const int mode = state >= 0x80000000 ? (int8_t)MEM_BU(0x42, (gpr)(int32_t)state) : -1;
-        last_aim_war = (scene >= war_first_scene && scene <= war_last_scene) || mode == 1 || mode == 9 || mode == 10;
         last_aim_ticks = clock::now().time_since_epoch().count();
     }
 }
@@ -291,17 +282,13 @@ void conker::reticle::on_ui_ready() {
 }
 
 namespace {
-    // Aiming: Depth. The scene in play (D_800BE9F0): the war's levels, Beach Assault Bloodbath (0x8A) to
-    // War Boss (0xA2) and the scene or two after it, up to the horror's intro (0xA6), where the tank and
-    // the grenade launcher are. Taken from the scene list in local_achievements.cpp, not played through
-    // for each one; and the multiplayer Tank and War modes, by the mode.
     // The share of Stereo Separation in use, as 1000ths, read by the renderer's config (RecompFrontend's
     // set_application_user_config, through conker_stereo_aim_depth_scale).
     std::atomic<int> aim_depth_permille = 1000;
 
     void update_aim_depth(bool aiming) {
         int permille = 1000;
-        if (aiming && last_aim_war.load() && ultramodern::is_game_started()) {
+        if (aiming && ultramodern::is_game_started()) {
             permille = (int)(std::clamp(conker::reticle::aim_depth_percent(), 0.0, 100.0) * 10.0 + 0.5);
         }
         if (permille != aim_depth_permille.exchange(permille)) {

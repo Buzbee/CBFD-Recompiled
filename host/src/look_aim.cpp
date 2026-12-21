@@ -413,11 +413,9 @@ void conker::look_aim::add_camera_options(recomp::config::Config& config) {
         "How big the reticle is. <recomp-color primary>Medium</recomp-color> is a tenth of the screen's height.",
         reticle_sizes, ReticleSize::Medium);
     config.add_number_option(options::aim_depth, "Aiming: Depth",
-        "In the 3D modes, how much of Stereo Separation is kept while you aim in the war's levels (the tank, the "
-        "grenade launcher and the other guns there), as the background and the reticle can be too far apart to look at "
-        "both. <recomp-color primary>100%</recomp-color> matches the normal 3D; less brings the picture closer together "
-        "while you aim, and back to normal once you stop. Zoomed in with the sniper scope, in split screen and in the "
-        "other levels it stays normal.",
+        "In the 3D modes, how much of Stereo Separation is kept while you aim, as the background and the reticle can be too far apart to look at "
+        "both (the tank and the grenade launcher, mostly). <recomp-color primary>100%</recomp-color> matches the normal 3D; less brings the picture closer together "
+        "while you aim, and back to normal once you stop. Every gun counts, but zoomed in with the sniper scope and in split screen it stays normal.",
         25.0, 100.0, 5.0, 0, true, 100.0);
     config.add_enum_option(options::aim_swap_sticks, "Aiming: Swap Sticks",
         "Controls aiming like a third-person shooter: while you aim, the right stick aims and the left stick moves, as "
