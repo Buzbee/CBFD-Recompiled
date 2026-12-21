@@ -97,6 +97,7 @@ namespace {
     // Whether the scene of the last aiming frame is one of the war's levels (Aiming: Depth below).
     std::atomic<bool> last_aim_war = false;
     constexpr uint32_t scene_in_play_address = 0x800BE9F0;
+    constexpr uint32_t game_state_address = 0x8008FDD4;  // gGameState
     constexpr uint32_t war_first_scene = 0x8A, war_last_scene = 0xA5;
 
     std::atomic<bool> ui_ready = false;
@@ -265,7 +266,10 @@ namespace {
         last_aim_shown = !zoomed && full_screen;
         last_aim_state = state;
         const uint32_t scene = (uint32_t)MEM_W(0, (gpr)(int32_t)scene_in_play_address);
-        last_aim_war = scene >= war_first_scene && scene <= war_last_scene;
+        // The war's story scenes, or a multiplayer Tank (1) or War (9-10) match: the game state's +0x42 (achievement_play.cpp).
+        const uint32_t state = (uint32_t)MEM_W(0, (gpr)(int32_t)game_state_address);
+        const int mode = state >= 0x80000000 ? (int8_t)MEM_BU(0x42, (gpr)(int32_t)state) : -1;
+        last_aim_war = (scene >= war_first_scene && scene <= war_last_scene) || mode == 1 || mode == 9 || mode == 10;
         last_aim_ticks = clock::now().time_since_epoch().count();
     }
 }
@@ -290,7 +294,7 @@ namespace {
     // Aiming: Depth. The scene in play (D_800BE9F0): the war's levels, Beach Assault Bloodbath (0x8A) to
     // War Boss (0xA2) and the scene or two after it, up to the horror's intro (0xA6), where the tank and
     // the grenade launcher are. Taken from the scene list in local_achievements.cpp, not played through
-    // for each one.
+    // for each one; and the multiplayer Tank and War modes, by the mode.
     // The share of Stereo Separation in use, as 1000ths, read by the renderer's config (RecompFrontend's
     // set_application_user_config, through conker_stereo_aim_depth_scale).
     std::atomic<int> aim_depth_permille = 1000;
