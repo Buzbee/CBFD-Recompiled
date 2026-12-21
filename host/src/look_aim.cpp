@@ -152,6 +152,7 @@ namespace {
         const std::string camera_fov = "camera_field_of_view_degrees";
         const std::string aim_reticle = "aim_reticle";
         const std::string aim_reticle_size = "aim_reticle_size";
+        const std::string aim_depth = "aim_depth";
         const std::string aim_swap_sticks = "aim_swap_sticks";
         const std::string aim_lock_on = "aim_lock_on";
     }
@@ -411,6 +412,13 @@ void conker::look_aim::add_camera_options(recomp::config::Config& config) {
     config.add_enum_option(options::aim_reticle_size, "Aiming: Reticle Size",
         "How big the reticle is. <recomp-color primary>Medium</recomp-color> is a tenth of the screen's height.",
         reticle_sizes, ReticleSize::Medium);
+    config.add_number_option(options::aim_depth, "Aiming: Depth",
+        "In the 3D modes, how much of Stereo Separation is kept while you aim in the war's levels (the tank, the "
+        "grenade launcher and the other guns there), as the background and the reticle can be too far apart to look at "
+        "both. <recomp-color primary>100%</recomp-color> matches the normal 3D; less brings the picture closer together "
+        "while you aim, and back to normal once you stop. Zoomed in with the sniper scope, in split screen and in the "
+        "other levels it stays normal.",
+        25.0, 100.0, 5.0, 0, true, 100.0);
     config.add_enum_option(options::aim_swap_sticks, "Aiming: Swap Sticks",
         "Controls aiming like a third-person shooter: while you aim, the right stick aims and the left stick moves, as "
         "the C-buttons do (e.g. the shotgun, the slingshot, the sniper scope, R-Look), in single player and netplay matches. "
@@ -515,6 +523,10 @@ void conker::look_aim::on_input_poll() {
 #if defined(CONKER_RT64)
 conker::reticle::Style conker::reticle::style() {
     return option<Style>(options::aim_reticle);
+}
+
+double conker::reticle::aim_depth_percent() {
+    return number_option(options::aim_depth, 100.0);
 }
 
 conker::reticle::Size conker::reticle::size() {

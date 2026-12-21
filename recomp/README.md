@@ -788,6 +788,12 @@ Free Camera, the right stick, which then presses no C-buttons while it turns it
 func_1510B128 sets it, and works the level's cull scales out for the wider view.
 `fps_counter.cpp` is the Graphics tab's Show FPS: a corner counter of the frames
 RT64 presented and the game's own, a context of its own that takes no input.
+`reticle.cpp` also has the Camera tab's Aiming: Depth (default 100%, which is the normal 3D): while those same aiming
+frames come, unzoomed, in the war's scenes (scene ids 0x8A to 0xA5, read from D_800BE9F0; the tank and grenade launcher
+levels, and the magnum and slingshot there too, as the game's aiming hooks don't tell the weapons apart), the separation
+RT64 gets is scaled by that percent. The scale is read by RecompFrontend's `set_application_user_config` (through
+`conker_stereo_aim_depth_scale`), and `update_aim_depth` sets the graphics config again as it is when the scale changes, so
+the renderer picks it up. The settings' own Stereo Separation value isn't touched.
 `reticle.cpp` is the Camera tab's Aiming: Reticle (issue #74, off by default): a
 green ring like Conker: Live & Reloaded's, drawn the same way, while Conker aims
 the slingshot or the throwing knives (the look mode, `func_15120158`, in its

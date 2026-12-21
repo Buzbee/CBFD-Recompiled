@@ -2288,14 +2288,16 @@ index a7954c7..bfd6501 100644
  void set_application_user_config(RT64::Application* application, const ultramodern::renderer::GraphicsConfig& config) {
      switch (config.res_option) {
          default:
-@@ -177,6 +207,17 @@ void set_application_user_config(RT64::Application* application, const ultramode
+@@ -177,6 +207,19 @@ void set_application_user_config(RT64::Application* application, const ultramode
      application->userConfig.refreshRateTarget = config.rr_manual_value;
      application->userConfig.internalColorFormat = to_rt64(config.hpfb_option);
      application->userConfig.displayBuffering = RT64::UserConfiguration::DisplayBuffering::Triple;
 +
 +    // Conker: stereoscopy.
 +        application->userConfig.stereoMode = to_rt64(config.stereo_mode_option);
-+        application->userConfig.stereoSeparation = config.stereo_separation_option;
++        // Aiming: Depth (host/src/reticle.cpp): less of the separation while aiming in the war's levels.
++        double conker_stereo_aim_depth_scale();
++        application->userConfig.stereoSeparation = config.stereo_separation_option * conker_stereo_aim_depth_scale();
 +        application->userConfig.stereoConvergence = config.stereo_convergence_option;
 +        application->userConfig.stereoAutoConvergence = config.stereo_auto_convergence_option;
 +        application->userConfig.stereoGamma = config.stereo_gamma_option;

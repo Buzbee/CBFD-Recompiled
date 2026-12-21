@@ -36,7 +36,7 @@ namespace conker {
     namespace cutscene_aspect {
         // Every frame, as the game starts its display list: sets the renderer's aspect ratio for a
         // full cutscene, and back after it.
-        void update(uint8_t* rdram);
+        void update();
         // conker_config.cpp: whether the setting is 4:3.
         bool in_4x3();
         // Whether this frame is a cutscene drawn with the 4:3 bars (set by update).
@@ -407,6 +407,10 @@ namespace conker {
         // look_aim.cpp: the settings.
         Style style();
         Size size();
+        // Aiming: Depth, percent of Stereo Separation kept while aiming in the war's levels (reticle.cpp).
+        double aim_depth_percent();
+        // The share of Stereo Separation to use now, 0 to 1 (1 but while aiming in the war's levels).
+        double aim_depth_scale();
         // From the game thread, each frame a camera aims in the second aiming mode (conker_aim_stick,
         // $s0 the camera state): player 1's shows the reticle, unless zoomed in or in split screen.
         void aim_frame(uint8_t* rdram, gpr camera);
@@ -416,7 +420,7 @@ namespace conker {
         // From the launcher's init (frontend.cpp): recompui's UI exists now, so the reticle can be made.
         void on_ui_ready();
         // On the main thread (update_gfx): shows or hides the reticle.
-        void update();
+        void update(uint8_t* rdram);
     }
 
     // local_achievements.cpp: the program's own achievements, for reaching the game's scenes, kept on this computer.

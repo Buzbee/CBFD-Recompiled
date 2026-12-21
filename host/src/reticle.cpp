@@ -25,6 +25,10 @@
 // - for a camera that isn't full screen (multiplayer's split screen): the middle of the window isn't
 //   the middle of its view. Only player 1's camera counts, as every player's aims in turn.
 //
+// Aiming: Depth (update_aim_depth) also lives here: while that same aiming goes on in the war's levels, the
+// separation RT64 uses is scaled down (the tank's and grenade launcher's reticle and the background are too far
+// apart in depth to look at both), through recompfrontend.patch.
+//
 // Like the FPS counter (fps_counter.cpp) it's a recompui context of its own that takes no input and
 // no mouse, made once the launcher's init has run (on_ui_ready), and updated on the main thread.
 //
@@ -44,6 +48,7 @@
 #include <SDL.h>
 
 #include "conker.hpp"
+#include "ultramodern/config.hpp"
 
 namespace RT64 {
     void SetRenderHookUIFarShift(float farShift);
@@ -89,6 +94,10 @@ namespace {
     // The look mode's state of the last aiming frame (no_state for the second aiming mode).
     constexpr uint32_t no_state = 0xFFFFFFFFu;
     std::atomic<uint32_t> last_aim_state = no_state;
+    // Whether the scene of the last aiming frame is one of the war's levels (Aiming: Depth below).
+    std::atomic<bool> last_aim_war = false;
+    constexpr uint32_t scene_in_play_address = 0x800BE9F0;
+    constexpr uint32_t war_first_scene = 0x8A, war_last_scene = 0xA5;
 
     std::atomic<bool> ui_ready = false;
     bool created = false;
@@ -255,6 +264,8 @@ namespace {
             read_float(rdram, view, camera_top) <= 4.0f && read_float(rdram, view, camera_bottom) >= 210.0f;
         last_aim_shown = !zoomed && full_screen;
         last_aim_state = state;
+        const uint32_t scene = (uint32_t)MEM_W(0, (gpr)(int32_t)scene_in_play_address);
+        last_aim_war = scene >= war_first_scene && scene <= war_last_scene;
         last_aim_ticks = clock::now().time_since_epoch().count();
     }
 }
@@ -275,9 +286,40 @@ void conker::reticle::on_ui_ready() {
     ui_ready = true;
 }
 
+namespace {
+    // Aiming: Depth. The scene in play (D_800BE9F0): the war's levels, Beach Assault Bloodbath (0x8A) to
+    // War Boss (0xA2) and the scene or two after it, up to the horror's intro (0xA6), where the tank and
+    // the grenade launcher are. Taken from the scene list in local_achievements.cpp, not played through
+    // for each one.
+    // The share of Stereo Separation in use, as 1000ths, read by the renderer's config (RecompFrontend's
+    // set_application_user_config, through conker_stereo_aim_depth_scale).
+    std::atomic<int> aim_depth_permille = 1000;
+
+    void update_aim_depth(bool aiming) {
+        int permille = 1000;
+        if (aiming && last_aim_war.load() && ultramodern::is_game_started()) {
+            permille = (int)(std::clamp(conker::reticle::aim_depth_percent(), 0.0, 100.0) * 10.0 + 0.5);
+        }
+        if (permille != aim_depth_permille.exchange(permille)) {
+            // The renderer takes its config from the graphics config: setting it again as it is applies the new scale.
+            ultramodern::renderer::set_graphics_config(ultramodern::renderer::get_graphics_config());
+        }
+    }
+}
+
+double conker::reticle::aim_depth_scale() {
+    return aim_depth_permille.load() / 1000.0;
+}
+
+// For RecompFrontend's renderer config (recomp/recompfrontend.patch), which has no header of the host's.
+double conker_stereo_aim_depth_scale() {
+    return conker::reticle::aim_depth_scale();
+}
+
 void conker::reticle::update() {
     const int64_t since = clock::now().time_since_epoch().count() - last_aim_ticks.load();
     const bool aiming = since >= 0 && clock::duration(since) < linger && last_aim_shown.load();
+    update_aim_depth(aiming);
     const conker::reticle::Style style = ui_ready ? conker::reticle::style() : conker::reticle::Style::Off;
     const bool wanted = ui_ready && style != conker::reticle::Style::Off && ultramodern::is_game_started() && aiming;
     if (!wanted) {
