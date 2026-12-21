@@ -28,7 +28,9 @@
 // Aiming: Depth (update_aim_depth) also lives here: while that same aiming goes on (unzoomed, in any level or mode: the game's hooks don't tell the tank and
 // grenade launcher from the other guns), the
 // separation RT64 uses is scaled down (the tank's and grenade launcher's reticle and the background are too far
-// apart in depth to look at both), through recompfrontend.patch.
+// apart in depth to look at both), through recompfrontend.patch. It counts every state of the look mode but plain R-Look,
+// not only the two that show the reticle. With CONKER_AIM_LOG set, each kind of aiming frame is written to stderr once,
+// with the scene and the mode, to find what a weapon runs as.
 //
 // Like the FPS counter (fps_counter.cpp) it's a recompui context of its own that takes no input and
 // no mouse, made once the launcher's init has run (on_ui_ready), and updated on the main thread.
@@ -40,6 +42,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "recomp.h"
@@ -95,6 +99,10 @@ namespace {
     // The look mode's state of the last aiming frame (no_state for the second aiming mode).
     constexpr uint32_t no_state = 0xFFFFFFFFu;
     std::atomic<uint32_t> last_aim_state = no_state;
+    // The same for Aiming: Depth, which also counts the look mode's other aiming states (the tank, the grenade
+    // launcher: whatever isn't plain R-Look), where the reticle isn't shown.
+    std::atomic<int64_t> last_depth_ticks = 0;
+    std::atomic<bool> last_depth_ok = false;
 
     std::atomic<bool> ui_ready = false;
     bool created = false;
@@ -262,18 +270,57 @@ namespace {
         last_aim_shown = !zoomed && full_screen;
         last_aim_state = state;
         last_aim_ticks = clock::now().time_since_epoch().count();
+        last_depth_ok = !zoomed && full_screen;
+        last_depth_ticks = last_aim_ticks.load();
+    }
+
+    // With CONKER_AIM_LOG set, each new kind of aiming frame is written to stderr once, with the scene and the game's
+    // mode, to find the states a weapon uses: state is the look mode's (no_state for the second aiming mode).
+    void log_aiming(uint8_t* rdram, uint32_t state) {
+        static const bool enabled = std::getenv("CONKER_AIM_LOG") != nullptr;
+        if (!enabled) {
+            return;
+        }
+        static uint32_t seen[64];
+        static int seen_count = 0;
+        const uint32_t scene = (uint32_t)MEM_W(0, (gpr)(int32_t)0x800BE9F0);
+        const uint32_t mode = (uint32_t)MEM_BU(0x42, (gpr)(int32_t)MEM_W(0, (gpr)(int32_t)0x8008FDD4));
+        const uint32_t key = state * 31u + scene * 7u + mode;
+        for (int i = 0; i < seen_count; i++) {
+            if (seen[i] == key) {
+                return;
+            }
+        }
+        if (seen_count < 64) {
+            seen[seen_count++] = key;
+        }
+        std::fprintf(stderr, "[aim] %s state 0x%X, scene 0x%X, mode 0x%X\n", state == no_state ? "aim mode" : "look mode",
+            state == no_state ? 0u : state, scene, mode);
     }
 }
 
 void conker::reticle::aim_frame(uint8_t* rdram, gpr camera) {
+    log_aiming(rdram, no_state);
     aiming_frame(rdram, camera, no_state);
 }
 
 void conker::reticle::look_frame(uint8_t* rdram, gpr camera, uint32_t state) {
     // The slingshot and the throwing knives; plain R-Look (0x0) and the rest aren't aiming anything.
     constexpr uint32_t slingshot = 0x2, throwing_knives = 0xA;
+    if (state != 0) {
+        log_aiming(rdram, state);
+    }
     if (state == slingshot || state == throwing_knives) {
         aiming_frame(rdram, camera, state);
+    } else if (state != 0) {
+        // Another state of the look mode: no reticle, but Aiming: Depth (aiming_frame's, without what shows the reticle).
+        const uint32_t before = (uint32_t)last_aim_state.load();
+        const bool shown = last_aim_shown.load();
+        const int64_t ticks = last_aim_ticks.load();
+        aiming_frame(rdram, camera, state);
+        last_aim_state = before;
+        last_aim_shown = shown;
+        last_aim_ticks = ticks;
     }
 }
 
@@ -310,7 +357,8 @@ double conker_stereo_aim_depth_scale() {
 void conker::reticle::update() {
     const int64_t since = clock::now().time_since_epoch().count() - last_aim_ticks.load();
     const bool aiming = since >= 0 && clock::duration(since) < linger && last_aim_shown.load();
-    update_aim_depth(aiming);
+    const int64_t depth_since = clock::now().time_since_epoch().count() - last_depth_ticks.load();
+    update_aim_depth(depth_since >= 0 && clock::duration(depth_since) < linger && last_depth_ok.load());
     const conker::reticle::Style style = ui_ready ? conker::reticle::style() : conker::reticle::Style::Off;
     const bool wanted = ui_ready && style != conker::reticle::Style::Off && ultramodern::is_game_started() && aiming;
     if (!wanted) {
