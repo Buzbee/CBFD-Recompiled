@@ -36,7 +36,7 @@ namespace conker {
     namespace cutscene_aspect {
         // Every frame, as the game starts its display list: sets the renderer's aspect ratio for a
         // full cutscene, and back after it.
-        void update();
+        void update(uint8_t* rdram);
         // conker_config.cpp: whether the setting is 4:3.
         bool in_4x3();
         // Whether this frame is a cutscene drawn with the 4:3 bars (set by update).
@@ -420,7 +420,7 @@ namespace conker {
         // From the launcher's init (frontend.cpp): recompui's UI exists now, so the reticle can be made.
         void on_ui_ready();
         // On the main thread (update_gfx): shows or hides the reticle.
-        void update(uint8_t* rdram);
+        void update();
     }
 
     // local_achievements.cpp: the program's own achievements, for reaching the game's scenes, kept on this computer.
