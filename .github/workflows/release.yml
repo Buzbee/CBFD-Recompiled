@@ -10,74 +10,48 @@
 #   3. In this repository's Settings > Secrets and variables > Actions, add the secrets
 #      ROM_REPO (owner/name of the private repository) and ROM_REPO_TOKEN (the token).
 #
-# A pushed tag like V0.2.0 builds the packages into a draft release, which is published
-# once all of them have built. Run by hand from the Actions tab, it makes a draft "Test build"
-# release instead (drafts are only visible to the repository's collaborators). It has no
-# pull request trigger, so the ROM token is never exposed to code from forks.
+# A push to master builds the packages and replaces the one release, "Rolling Release" (tag
+# rolling), with them: no version tags. Run by hand from the Actions tab on any branch, it builds
+# the files as workflow artifacts only (Windows alone by default; untick windows_only for the
+# rest), and publishes nothing unless it is run on master with windows_only unticked. Each file
+# is uploaded as its own artifact, not zipped again. It has no pull request trigger, so the ROM
+# token is never exposed to code from forks.
 #
-# It uses no third-party actions (the repository only allows its owner's): git and the
-# GitHub CLI, both installed on GitHub's runners.
+# Besides git and the GitHub CLI, installed on GitHub's runners, it uses GitHub's own
+# upload-artifact and download-artifact.
 name: release
 
 on:
   push:
-    tags: ['v*', 'V*']
+    branches: [master]
   workflow_dispatch:
     inputs:
       windows_only:
-        description: 'Build only the Windows package (a quicker test build)'
+        description: 'Build only the Windows package (the default for test builds); untick for the rest'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   GH_TOKEN: ${{ github.token }}
   GIT_TERMINAL_PROMPT: '0'
 
 jobs:
+  # The packages' names carry the commit, so every build is told apart.
   prepare:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
-      # The launcher shows the version in host/src/main.cpp and mods are checked against it,
-      # so a release whose tag says otherwise would ship a build that misreports itself.
-      - name: Check the tag matches the version in the source
-        if: github.ref_type == 'tag'
-        run: |
-          git clone -q --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" src
-          # recomp::Version{ 0, 1, 1 } is 0.1.1, and a suffix is appended as written:
-          # recomp::Version{ 0, 2, 0, "-rc1" } is 0.2.0-rc1.
-          version=$(sed -nE 's/.*project_version = recomp::Version\{ *([0-9]+), *([0-9]+), *([0-9]+)(, *"([^"]*)")? *\}.*/\1.\2.\3\5/p' src/host/src/main.cpp)
-          if [ -z "$version" ]; then
-            echo "::error::couldn't find project_version in host/src/main.cpp"
-            exit 1
-          fi
-          if [ "${GITHUB_REF_NAME#[vV]}" != "$version" ]; then
-            echo "::error::the tag $GITHUB_REF_NAME doesn't match version $version in host/src/main.cpp: update one of them, and tag again"
-            exit 1
-          fi
-          echo "Tag $GITHUB_REF_NAME matches version $version"
-
-      - name: Create the draft release
+      - name: Name the build
         id: tag
-        run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            tag=$GITHUB_REF_NAME
-            title="Conker's Bad Fur Day: Recompiled $tag"
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$title" --notes "Building..."
-          else
-            tag=test-build-$GITHUB_RUN_NUMBER
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
-              --title "Test build $GITHUB_RUN_NUMBER" --notes "Test build of $GITHUB_SHA (not published)."
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
   windows:
     needs: prepare
@@ -120,9 +94,13 @@ jobs:
           Copy-Item tools\N64ModernRuntime\COPYING "$out\LICENSE-GPL-3.0.txt"
           Compress-Archive -Path "$out\*" -DestinationPath "package\ConkerRecompiled-${{ needs.prepare.outputs.tag }}-Windows.zip"
 
-      - name: Upload to the release
-        shell: bash
-        run: gh release upload "${{ needs.prepare.outputs.tag }}" package/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+      # One file each, uploaded as it is (archive: false), so the release holds the zip, not a zip of it.
+      - name: Upload the zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: package/ConkerRecompiled-${{ needs.prepare.outputs.tag }}-Windows.zip
+          archive: false
+          if-no-files-found: error
 
   linux:
     needs: prepare
@@ -174,8 +152,19 @@ jobs:
           cp tools/N64ModernRuntime/COPYING "$out/LICENSE-GPL-3.0.txt"
           tar -czf "package/ConkerRecompiled-${{ needs.prepare.outputs.tag }}-Linux.tar.gz" -C package ConkerRecompiled
 
-      - name: Upload to the release
-        run: gh release upload "${{ needs.prepare.outputs.tag }}" package/*.tar.gz package/*-Mods.zip --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Upload the archive
+        uses: actions/upload-artifact@v7
+        with:
+          path: package/ConkerRecompiled-${{ needs.prepare.outputs.tag }}-Linux.tar.gz
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload the mods
+        uses: actions/upload-artifact@v7
+        with:
+          path: package/ConkerRecompiled-${{ needs.prepare.outputs.tag }}-Mods.zip
+          archive: false
+          if-no-files-found: error
 
       # The same Linux build as a Flatpak bundle, for Steam Deck and the desktops that prefer
       # one. The game's code is recompiled from the ROM, which a Flatpak build can't have, so
@@ -191,7 +180,11 @@ jobs:
             --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
 
       - name: Upload the Flatpak
-        run: gh release upload "${{ needs.prepare.outputs.tag }}" package/*.flatpak --repo "$GITHUB_REPOSITORY" --clobber
+        uses: actions/upload-artifact@v7
+        with:
+          path: package/ConkerRecompiled-${{ needs.prepare.outputs.tag }}.flatpak
+          archive: false
+          if-no-files-found: error
 
   macos:
     needs: prepare
@@ -233,15 +226,31 @@ jobs:
           # Plain files only (no ._ extended-attribute entries); the signature is in the app itself.
           ditto -c -k --norsrc --noextattr --noacl --keepParent "$out" "package/ConkerRecompiled-${{ needs.prepare.outputs.tag }}-macOS.zip"
 
-      - name: Upload to the release
-        run: gh release upload "${{ needs.prepare.outputs.tag }}" package/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Upload the zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: package/ConkerRecompiled-${{ needs.prepare.outputs.tag }}-macOS.zip
+          archive: false
+          if-no-files-found: error
 
+  # Replaces the one release with these files. Only master publishes, and not a Windows-only run.
   publish:
     needs: [prepare, windows, linux, macos]
-    if: github.ref_type == 'tag'
+    if: ${{ github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || !inputs.windows_only) && !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
-      - name: Publish the release
+      - name: Download the files
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*'
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the Rolling Release
         run: |
-          git clone -q --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" src
-          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --notes-file src/.github/release/notes.md
+          ls -l dist
+          git clone -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" src
+          { echo "Build of master at commit ${GITHUB_SHA::7}, replaced by each push to master."; echo; cat src/.github/release/notes.md; } > notes.md
+          gh release delete rolling --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create rolling dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Conker's Bad Fur Day: Recompiled (Rolling Release)" --notes-file notes.md --latest
