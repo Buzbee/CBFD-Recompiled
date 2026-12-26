@@ -245,6 +245,7 @@ jobs:
           pattern: '*'
           path: dist
           merge-multiple: true
+          skip-decompress: true
 
       - name: Publish the Rolling Release
         run: |
