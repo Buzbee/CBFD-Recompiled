@@ -233,9 +233,10 @@ jobs:
           archive: false
           if-no-files-found: error
 
-  # Replaces the one release with these files. Only master publishes, and not a Windows-only run.
+  # Replaces the one release with these files. Only master publishes, and not a Windows-only run. It does not wait for the
+  # macOS build, which can wait a long time for a runner: publish-mac adds that zip once both are done.
   publish:
-    needs: [prepare, windows, linux, macos]
+    needs: [prepare, windows, linux]
     if: ${{ github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || !inputs.windows_only) && !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -255,3 +256,26 @@ jobs:
           gh release delete rolling --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
           gh release create rolling dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Conker's Bad Fur Day: Recompiled (Rolling Release)" --notes-file notes.md --latest
+
+  # Adds the macOS zip to the release publish made, when the macOS build finished (it has no wait of its own: a release
+  # without it is whole for Windows and Linux, and the next push replaces it anyway).
+  publish-mac:
+    needs: [publish, macos]
+    if: ${{ always() && needs.publish.result == 'success' && needs.macos.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the zip
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*macOS.zip'
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+
+      - name: Add it to the Rolling Release
+        run: |
+          ls -l dist
+          # Only to the release of this commit: a later push may have replaced it.
+          target=$(gh release view rolling --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)
+          [ "$target" = "$GITHUB_SHA" ] || { echo "The release is of $target now, not $GITHUB_SHA: not adding the macOS zip."; exit 0; }
+          gh release upload rolling dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
